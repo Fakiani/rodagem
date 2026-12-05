@@ -619,7 +619,16 @@ addEventListener("hashchange",()=>{if(DLG.open)DLG.close();render()});
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();IP=e;render()});
 addEventListener("storage",e=>{if(e.key===K){load();render()}});
 load();theme();render();
-if("serviceWorker"in navigator&&location.protocol!=="file:")addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").then(()=>{writeDue();notify()}).catch(()=>{})});
+if("serviceWorker"in navigator&&location.protocol!=="file:"){
+  addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").then(()=>{writeDue();notify()}).catch(()=>{})});
+  // nova versão publicada: recarrega (se houver formulário aberto, espera ele fechar)
+  let up=0;const reload=()=>{if(DLG.open)up=1;else location.reload()};
+  navigator.serviceWorker.addEventListener("message",e=>{if(e.data==="rodagem:nova-versao")reload()});
+  DLG.addEventListener("close",()=>{if(up)location.reload()});
+  // app voltando do segundo plano: confere atualização no máximo a cada 6 h (requisição condicional, ~0 dados se nada mudou)
+  let ck=Date.now();D.addEventListener("visibilitychange",()=>{if(D.visibilityState==="visible"&&navigator.onLine&&Date.now()-ck>216e5&&navigator.serviceWorker.controller){ck=Date.now();
+    fetch("./").catch(()=>{});navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})}});
+}
 })();
 </script>
 </body>
