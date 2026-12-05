@@ -175,7 +175,7 @@ function dl(name,txt,type){const a=D.createElement("a");a.href=URL.createObjectU
 const plan0=()=>PLAN0.map(a=>({k:a[0],n:a[1],km:a[2],m:a[3],t:a[4]||"",on:1}));
 const newCar=n=>({id:uid(),nome:n,placa:"",km:0,kmd:"",ini:"",kmi:0,p:plan0()});
 function norm(){
-  S.cfg=S.cfg||{};if(!S.cfg.model)S.cfg.model="claude-opus-5-5";
+  S.cfg=S.cfg||{};delete S.cfg.key;delete S.cfg.model; // leitura por IA removida: apaga a chave guardada
   S.e=Array.isArray(S.e)?S.e:[];
   if(!Array.isArray(S.cars)||!S.cars.length)S.cars=[newCar("Meu carro")];
   S.cars.forEach(c=>{if(!Array.isArray(c.p))c.p=plan0();delete c.tanque});
@@ -311,7 +311,7 @@ async function cdiSync(force){
 
 /* ---------- views ---------- */
 function liE(e,F){const t=TY[e.t]||TY.out,x=F&&F.st[e.id];let sub=fdate(e.d);
-  if(e.km)sub+=" · "+f(e.km,0)+" km";if(e.t==="ab"&&e.l)sub+=" · "+f(e.l,2)+" L · "+money(e.v/e.l)+"/L"+(e.cheio?"":" · parcial");if(e.t==="ab"&&e.comb)sub+=" · "+cName(e.comb);
+  if(e.km)sub+=" · "+f(e.km,0)+" km";if(e.t==="ab"&&e.l)sub+=" · "+f(e.l,2)+" L · "+(e.v>0?money(e.v/e.l)+"/L":"de graça")+(e.cheio?"":" · parcial");if(e.t==="ab"&&e.comb)sub+=" · "+cName(e.comb);
   return`<li class="e" data-a="edit" data-id="${e.id}"><span class="ic">${t[1]}</span><div><b>${t[0]}</b><small>${sub}</small>${e.n?`<small class="n">${esc(e.n)}</small>`:""}</div><div class="r">${isG(e)?`<b class="gain">+${money(e.v||0)}</b>`:`<b>${e.v||e.t!=="nota"?money(e.v||0):""}</b>`}${e.np>1?`<small>${e.np}x ${money(parts(e)[0][1])}</small>`:""}${x?`<small>${f(x.kml,2)} km/L</small>`:""}</div></li>`}
 function plCard(x,btns){const p=x.p,s=x.s,c=s.late?"late":s.soon?"soon":"";
   const iv=[p.km?f(p.km,0)+" km":"",p.m?p.m+" meses":""].filter(Boolean).join(" ou ");
@@ -327,7 +327,7 @@ function vHome(){
   // valores pelo fluxo de parcelas; ganhos à parte
   const FL=flow(es),inM=x=>x.d.startsWith(ym),in12=x=>x.d>y1&&x.d<=t,FX=FL.filter(x=>!isG(x)),FG=FL.filter(isG);
   const mes=sum(FX.filter(inM)),ano=sum(FX.filter(in12)),gm=sum(FG.filter(inM)),ga=sum(FG.filter(in12));
-  const ab=es.filter(e=>e.t==="ab"&&e.l>0&&e.d>y1),lt=ab.reduce((a,e)=>a+e.l,0);
+  const ab=es.filter(e=>e.t==="ab"&&e.l>0&&e.v>0&&e.d>y1),lt=ab.reduce((a,e)=>a+e.l,0);
   // custo total por km: gastos desde a compra ÷ (km mais recente − km na compra);
   // sem data ou km da compra, usa do lançamento com km mais antigo ao mais recente
   const c0=car(),kp=kmPts();let ckt=null;
@@ -383,7 +383,7 @@ function vRep(){
   <h2>Por categoria</h2><div class="card hb">${ks.length?ks.map(k=>`<span>${TY[k][1]} ${TY[k][0]}</span><div><div class="b" style="width:${(by[k]/mx*100).toFixed(1)}%"></div></div><span class="v">${money(by[k])} <span class="mut">${f(by[k]/tot*100,0)}%</span></span>`).join(""):`<span class="empty">Sem gastos.</span>`}${G&&gn?`<span>${TY.gan[1]} Ganhos extras</span><div></div><span class="v gain">−${money(gn)}</span>`:""}</div>
   <h2>Por mês <small>${G?"gastos − ganhos":""}</small></h2><div class="card">${bars(ms.map(k=>[MES[+k.slice(5)-1].slice(0,1).toUpperCase(),bm[k]||0,mlabel(k)]),money)}<p class="cap" id="cap">Toque numa barra para ver o valor.</p></div>
   <h2>Consumo (km/L) <small>${F.avg?"média "+f(F.avg,2):""}</small></h2><div class="card">${line(F.ser,v=>f(v,2)+" km/L","Consumo ao longo do tempo")}</div>`;
-  const pp=all.filter(e=>e.t==="ab"&&e.l>0).sort((a,b)=>a.d.localeCompare(b.d)).map(e=>[e.d,e.v/e.l]);
+  const pp=all.filter(e=>e.t==="ab"&&e.l>0&&e.v>0).sort((a,b)=>a.d.localeCompare(b.d)).map(e=>[e.d,e.v/e.l]);
   h+=`<h2>Preço do litro</h2><div class="card">${line(pp,money,"Preço do litro ao longo do tempo")}<p class="cap" id="cap2"></p></div>`;
   const bys=Object.keys(F.by);
   if(bys.length)h+=`<h2>Por combustível</h2><div class="grid">${bys.map(k=>{const b=F.by[k];return`<div><small>${k==="e"?"Etanol":k==="g"?"Gasolina":cName(k)}</small><b>${f(b.k/b.l,2)} km/L</b><br><small>${money(b.c/b.k)}/km · ${f(b.k,0)} km medidos</small></div>`}).join("")}</div>`;
@@ -422,13 +422,8 @@ function vSet(){
   const c=car();
   return`<h2>Veículos</h2><ul>${S.cars.map(x=>`<li class="e" data-a="cedit" data-id="${x.id}"><span class="ic">🚗</span><div><b>${esc(x.nome)}</b><small>${esc(x.placa||"sem placa")} · ${f(x.id===c.id?curKm():S.e.reduce((m,e)=>e.c===x.id&&e.km>m?e.km:m,x.km||0),0)} km</small></div><div class="r">${x.id===S.car?"<small>atual</small>":""}</div></li>`).join("")}</ul>
   <div class="bar end"><button type="button" class="sm" data-a="cnew">+ Adicionar veículo</button></div>
-  <h2>Leitura de fotos</h2><div class="card">
-  <p class="hint">Sem chave, o app usa OCR no próprio aparelho (baixa ~4 MB na primeira vez e depois funciona offline). Ele lê bem notas fiscais, mas erra com os dígitos de LCD das bombas. Com uma chave da API Anthropic (Claude), a leitura de bomba e de nota fica bem mais precisa; cada foto custa frações de centavo e é enviada só para a Anthropic.</p>
-  <label>Chave da API Anthropic (opcional)<input id="s_key" type="password" autocomplete="off" value="${esc(S.cfg.key)}" placeholder="sk-ant-..."></label>
-  <label>Modelo<select id="s_model">${[["claude-opus-5-5","Claude Opus 5.5 (mais preciso)"],["claude-haiku-5-5","Claude Haiku 5.5 (mais barato)"]].map(o=>`<option value="${o[0]}" ${S.cfg.model===o[0]?"selected":""}>${o[1]}</option>`).join("")}</select></label>
-  <div class="bar end"><button type="button" class="sm pri" data-a="skey">Salvar</button></div></div>
   <h2>Aparência</h2><div class="chips">${[["","Automático"],["light","Claro"],["dark","Escuro"]].map(o=>`<button type="button" data-a="theme" data-id="${o[0]}" class="${(S.cfg.theme||"")===o[0]?"on":""}">${o[1]}</button>`).join("")}</div>
-  <h2>Backup</h2><div class="card"><p class="hint">Os dados ficam só neste aparelho. Faça backup de vez em quando (o arquivo não inclui a chave da API).${S.cfg.bk?" Último backup: "+fdate(S.cfg.bk)+".":""}</p>
+  <h2>Backup</h2><div class="card"><p class="hint">Os dados ficam só neste aparelho. Faça backup de vez em quando.${S.cfg.bk?" Último backup: "+fdate(S.cfg.bk)+".":""}</p>
   <div class="bar"><button type="button" class="sm" data-a="exj">⬇️ Backup (.json)</button><button type="button" class="sm" data-a="exc">⬇️ Planilha (.csv)</button><button type="button" class="sm" data-a="imp">⬆️ Importar backup</button></div>
   <p class="hint" style="margin:0">Importar .json substitui tudo. Importar .csv (formato do app antigo: data;km;litros;valor;cheio) adiciona abastecimentos.</p></div>
   <h2>Aplicativo <small>versão de ${VER}</small></h2><div class="card"><p class="hint">O app abre sempre do aparelho, sem usar a internet. Quando houver uma versão nova publicada, toque abaixo.</p>
@@ -458,12 +453,12 @@ function openForm(t,e,pre){
   e=e||{};ED={t,id:e.id||null};TRI=[];const ab=t==="ab",c=car(),ck=curKm();
   const lastC=(ents().filter(x=>x.t==="ab"&&x.comb).sort((a,b)=>b.d.localeCompare(a.d))[0]||{}).comb||"g";
   let h=`<h3>${TY[t][1]} ${e.id?"Editar":"Novo"}: ${TY[t][0]}</h3>`;
-  if(ab)h+=`<div class="bar"><label class="btn sm">📷 Fotografar<input type="file" accept="image/*" capture="environment" data-ph hidden></label><label class="btn sm">🖼️ Da galeria<input type="file" accept="image/*" data-ph hidden></label></div><p class="hint" id="phs">Foto da bomba ou da nota fiscal preenche os campos. ${S.cfg.key?"Leitura com IA (Claude).":"Leitura offline (OCR); para a bomba, a IA é mais precisa (Ajustes)."}</p>`;
+  if(ab)h+=`<div class="bar"><label class="btn sm">📷 Fotografar<input type="file" accept="image/*" capture="environment" data-ph hidden></label><label class="btn sm">🖼️ Da galeria<input type="file" accept="image/*" data-ph hidden></label></div><p class="hint" id="phs">Foto da nota fiscal ou da bomba preenche os campos. A leitura é feita no próprio aparelho (na 1ª vez baixa ~4 MB). Confira os valores: dígitos de visor de bomba costumam sair errados.</p>`;
   const kmF=inp("km","Km no painel"+(ab?"":" (opcional)"),e.km?f(e.km,0):"","text","numeric",ck?"Último: "+f(ck,0):"");
   const npF=t==="nota"?"":inp("np","Parcelas",e.np>1?e.np:"","text","numeric","1 (à vista)"),piF=t==="nota"?"":`<p class="hint" id="f_pi"></p>`;
   const cO=Object.assign({},COMB);if(COMB0[e.comb])cO[e.comb]=COMB0[e.comb]; // lançamento antigo com Diesel/GNV
   if(ab)h+=row(kmF,inp("d","Data",e.d||today(),"date"))+row(inp("l","Litros",e.l?f(e.l,3):"","text","decimal","0,000"),inp("p","Preço por litro",e.l?f(e.v/e.l,3):"","text","decimal","0,000"))
-    +row(inp("v","Valor pago (R$)",e.v?f(e.v,2):"","text","decimal","0,00"),`<label>Combustível<select id="f_comb">${Object.keys(cO).map(k=>`<option value="${k}" ${(e.comb||lastC)===k?"selected":""}>${cO[k]}</option>`).join("")}</select></label>`)
+    +row(inp("v","Valor pago (R$)",e.v||e.id?f(e.v||0,2):"","text","decimal","0,00"),`<label>Combustível<select id="f_comb">${Object.keys(cO).map(k=>`<option value="${k}" ${(e.comb||lastC)===k?"selected":""}>${cO[k]}</option>`).join("")}</select></label>`)
     +npF+piF+`<label class="chk"><input id="f_cheio" type="checkbox" ${e.cheio===false?"":"checked"}> Completou o tanque</label><p class="hint">O km/L é calculado entre dois abastecimentos de tanque cheio.</p>`;
   else h+=row(inp("d","Data",e.d||today(),"date"),inp("v",t==="nota"?"Valor (opcional)":isG({t})?"Valor recebido (R$)":"Valor total (R$)",e.v?f(e.v,2):"","text","decimal","0,00"))+row(kmF,npF)+piF;
   if(t==="man"){const sel=e.it||pre||[];h+=`<p class="hint" style="margin-bottom:6px">O que foi feito? (reinicia os lembretes)</p><div class="its">${c.p.map(p=>`<label class="chk"><input type="checkbox" name="it" value="${p.k}" ${sel.indexOf(p.k)>-1?"checked":""}>${esc(p.n)}</label>`).join("")}</div>`}
@@ -484,7 +479,8 @@ function tri(k){
 function saveForm(){
   const t=ED.t,g=id=>$("#f_"+id),d=g("d").value||today(),km=num(g("km").value),v=num(g("v").value),n=g("n").value.trim();
   const o={id:ED.id||uid(),c:S.car,t,d,v:v>0?v:0};if(n)o.n=n;if(km>0)o.km=km;
-  if(t!=="nota"&&!(v>0))return fmsg("Informe o valor.");
+  if(t==="ab"){if(!(v>=0)||!g("v").value.trim())return fmsg("Informe o valor (0 se o combustível foi de graça).")}
+  else if(t!=="nota"&&!(v>0))return fmsg("Informe o valor.");
   if(t!=="nota"){const np=g("np").value.trim()?num(g("np").value):1;if(!(np>=1&&np<=120&&np===Math.round(np)))return fmsg("Parcelas: um número inteiro de 1 a 120.");if(np>1)o.np=np}
   if(t==="ab"){const l=num(g("l").value);if(!(l>0))return fmsg("Informe os litros (ou valor e preço por litro).");if(!(km>0))return fmsg("Informe o km do painel para calcular o consumo.");
     o.l=l;o.cheio=g("cheio").checked;o.comb=g("comb").value;
@@ -524,21 +520,9 @@ async function ocr(cv){
   const x=cv.getContext("2d"),im=x.getImageData(0,0,cv.width,cv.height),a=im.data;
   for(let i=0;i<a.length;i+=4){const g=a[i]*.3+a[i+1]*.59+a[i+2]*.11,v=g>140?255:g<90?0:(g-90)*5.1;a[i]=a[i+1]=a[i+2]=v}x.putImageData(im,0,0);
   TW=TW||await Tesseract.createWorker("por");const r=await TW.recognize(cv);return parseTxt(r.data.text)}
-const SCH={type:"object",additionalProperties:false,required:["litros","valor_total","preco_litro","data","combustivel","posto","km"],properties:{litros:{type:"number"},valor_total:{type:"number"},preco_litro:{type:"number"},data:{type:"string"},combustivel:{type:"string",enum:["e","ea","g","ga",""]},posto:{type:"string"},km:{type:"number"}}};
-async function ai(cv){
-  const m=S.cfg.model||"claude-opus-5-5",h={"content-type":"application/json","x-api-key":S.cfg.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"};
-  const body={model:m,max_tokens:4000,output_config:{effort:"low",format:{type:"json_schema",schema:SCH}},messages:[{role:"user",content:[
-    {type:"image",source:{type:"base64",media_type:"image/jpeg",data:cv.toDataURL("image/jpeg",.85).split(",")[1]}},
-    {type:"text",text:"Foto do visor de uma bomba de combustível ou de uma nota/cupom fiscal de posto no Brasil. Extraia: litros abastecidos, valor total pago em reais, preço por litro, data (AAAA-MM-DD), combustível (e=etanol comum, ea=etanol aditivado, g=gasolina comum, ga=gasolina aditivada/premium), nome do posto e km do odômetro se aparecer. Use 0 ou \"\" para o que não estiver visível. Não invente valores."}]}]};
-  if(!/haiku/.test(m)){h["anthropic-beta"]="server-side-fallback-2026-07-01";body.fallbacks="default"}
-  const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:h,body:JSON.stringify(body)}),j=await r.json().catch(()=>({}));
-  if(!r.ok)throw Error((j.error&&j.error.message)||"erro "+r.status);
-  if(j.stop_reason==="refusal")throw Error("a IA não processou esta imagem");
-  const tx=(j.content||[]).find(b=>b.type==="text");if(!tx)throw Error("resposta vazia");const o=JSON.parse(tx.text);
-  return{l:o.litros,v:o.valor_total,p:o.preco_litro,d:/^\d{4}-\d\d-\d\d$/.test(o.data)?o.data:"",comb:o.combustivel,posto:o.posto,km:o.km}}
 async function photo(file){
   const st=$("#phs");st.textContent="Lendo a foto…";st.className="hint";
-  try{const cv=await shrink(file,S.cfg.key?1568:1800),r=S.cfg.key?await ai(cv):await ocr(cv);if(!$("#f_l"))return;
+  try{const cv=await shrink(file,1800),r=await ocr(cv);if(!$("#f_l"))return;
     if(!r.p&&r.l>0&&r.v>0)r.p=r.v/r.l;if(!r.l&&r.v>0&&r.p>0)r.l=r.v/r.p;if(!r.v&&r.l>0&&r.p>0)r.v=r.l*r.p;
     const set=(id,v,d)=>{if(v>0)$("#f_"+id).value=f(v,d)};set("l",r.l,3);set("v",r.v,2);set("p",r.p,3);
     if(r.d&&r.d<=today())$("#f_d").value=r.d;if(r.km>0&&!$("#f_km").value)$("#f_km").value=f(r.km,0);
@@ -579,7 +563,7 @@ async function upd(){
   finally{UPB=0}}
 
 /* ---------- backup ---------- */
-function exJ(){const o=JSON.parse(JSON.stringify(S));delete o.cfg.key;S.cfg.bk=today();save();dl("rodagem-backup-"+today()+".json",JSON.stringify(o),"application/json");render()}
+function exJ(){const o=JSON.parse(JSON.stringify(S));S.cfg.bk=today();save();dl("rodagem-backup-"+today()+".json",JSON.stringify(o),"application/json");render()}
 function exC(){const q=s=>'"'+String(s==null?"":s).replace(/"/g,'""')+'"',L=[["veiculo","data","tipo","valor","parcelas","km","litros","tanque_cheio","combustivel","itens","descricao"].join(";")];
   S.e.slice().sort((a,b)=>a.d.localeCompare(b.d)).forEach(e=>{const c=S.cars.find(x=>x.id===e.c)||{};L.push([q(c.nome),e.d,TY[e.t]?TY[e.t][0]:e.t,f(e.v||0,2),e.np>1?e.np:1,e.km?String(e.km).replace(".",","):"",e.l?String(e.l).replace(".",","):"",e.t==="ab"?(e.cheio?"1":"0"):"",e.comb?cName(e.comb):"",q((e.it||[]).join(",")),q(e.n)].join(";"))});
   dl("rodagem-"+today()+".csv","\ufeff"+L.join("\r\n"),"text/csv")}
@@ -587,7 +571,7 @@ function imp(txt,name){
   if(/\.json$/i.test(name)||/^\s*\{/.test(txt)){let o;try{o=JSON.parse(txt)}catch(e){return toast("Arquivo JSON inválido.",1)}
     if(!o||o.v!==2||!Array.isArray(o.e))return toast("Este JSON não é um backup do Rodagem.",1);
     if(S.e.length&&!confirm("Substituir TODOS os dados atuais ("+S.e.length+" lançamentos) por este backup com "+o.e.length+"?"))return;
-    const key=S.cfg.key;S=o;norm();if(key)S.cfg.key=key;save();render();return toast(o.e.length+" lançamento(s) importado(s).")}
+    S=o;norm();save();render();return toast(o.e.length+" lançamento(s) importado(s).")}
   let n=0;txt.split(/\r?\n/).forEach(line=>{line=line.trim();if(!line||/^data/i.test(line))return;const p=line.split(";");if(p.length<4)return;
     const km=num(p[1]),l=num(p[2]),v=num(p[3]);if(!(km>=0)||!(l>0)||!(v>0))return;
     S.e.push({id:uid(),c:S.car,t:"ab",d:p[0].trim()||today(),km,l,v,cheio:p[4]===undefined||p[4].trim()!=="0",comb:"g"});n++});
@@ -620,7 +604,6 @@ const ACT={
   cuse:()=>{S.car=ED.car;save();DLG.close();render()},
   cdel:()=>{const c=S.cars.find(x=>x.id===ED.car),n=S.e.filter(e=>e.c===c.id).length;if(!confirm(`Excluir “${c.nome}” e seus ${n} lançamentos?`))return;
     S.cars=S.cars.filter(x=>x!==c);S.e=S.e.filter(e=>e.c!==c.id);norm();save();DLG.close();render()},
-  skey:()=>{S.cfg.key=$("#s_key").value.trim();S.cfg.model=$("#s_model").value;save();toast(S.cfg.key?"Chave salva neste aparelho.":"Leitura por IA desativada.")},
   theme:id=>{S.cfg.theme=id;theme();save();render()},
   upd:()=>upd(),exj:()=>exJ(),exc:()=>exC(),imp:()=>$("#fin").click(),
   install:async()=>{if(!IP)return;IP.prompt();await IP.userChoice;IP=null;render()},
