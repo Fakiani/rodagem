@@ -195,7 +195,7 @@ const car=()=>S.cars.find(c=>c.id===S.car)||S.cars[0];
 const ents=()=>S.e.filter(e=>e.c===S.car);
 
 /* ---------- km ---------- */
-function kmPts(){const c=car(),p=[];if(c.ini)p.push([c.ini,+c.kmi||0]);
+function kmPts(){const c=car(),p=[];if(c.ini&&c.kmi>0)p.push([c.ini,+c.kmi]);
   ents().forEach(e=>{if(e.km>0)p.push([e.d,e.km])});if(c.kmd&&c.km>0)p.push([c.kmd,c.km]);
   return p.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1])}
 function curKm(){return kmPts().reduce((m,p)=>Math.max(m,p[1]),0)}
@@ -326,7 +326,9 @@ function vHome(){
   const FL=flow(es),inM=x=>x.d.startsWith(ym),in12=x=>x.d>y1&&x.d<=t,FX=FL.filter(x=>!isG(x)),FG=FL.filter(isG);
   const mes=sum(FX.filter(inM)),ano=sum(FX.filter(in12)),gm=sum(FG.filter(inM)),ga=sum(FG.filter(in12));
   const ab=es.filter(e=>e.t==="ab"&&e.l>0&&e.d>y1),lt=ab.reduce((a,e)=>a+e.l,0);
-  const p=kmPts();let ckt=null;if(p.length>1){const a=p[0],b=p[p.length-1];if(b[1]>a[1])ckt=sum(es.filter(e=>e.d>a[0]&&e.d<=b[0]&&e.t!=="nota"&&!isG(e)))/(b[1]-a[1])}
+  // custo total por km: do lançamento com km mais antigo ao mais recente, para custo e km crescerem juntos
+  const kp=es.filter(e=>e.km>0).sort((a,b)=>a.d.localeCompare(b.d)||a.km-b.km);let ckt=null;
+  if(kp.length>1){const a=kp[0],b=kp[kp.length-1];if(b.km>a.km)ckt=sum(es.filter(e=>e.d>a.d&&e.d<=b.d&&e.t!=="nota"&&!isG(e)))/(b.km-a.km)}
   const due=dueList().filter(x=>!x.s.none).slice(0,4),bad=dueList().filter(x=>x.s.late||x.s.soon).length;
   let h=`<div class="hero"><div><b>${F.avg?f(F.avg,2):"—"}</b><span>${F.avg?"km/L médio":"km/L: lance 2 tanques cheios com km e litros"}</span></div><div class="r"><b>${F.last?f(F.last,2):"—"}</b><span>último</span></div></div>
   <div class="grid"><div><small>Gasto no mês</small><b>${money(mes)}</b>${gm?`<small>líquido de ganhos: ${money(mes-gm)}</small>`:""}</div><div><small>Últimos 12 meses</small><b>${money(ano)}</b>${ga?`<small>líquido de ganhos: ${money(ano-ga)}</small>`:""}</div>
