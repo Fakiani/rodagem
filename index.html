@@ -173,12 +173,12 @@ function dl(name,txt,type){const a=D.createElement("a");a.href=URL.createObjectU
 
 /* ---------- dados ---------- */
 const plan0=()=>PLAN0.map(a=>({k:a[0],n:a[1],km:a[2],m:a[3],t:a[4]||"",on:1}));
-const newCar=n=>({id:uid(),nome:n,placa:"",tanque:0,km:0,kmd:"",ini:"",kmi:0,p:plan0()});
+const newCar=n=>({id:uid(),nome:n,placa:"",km:0,kmd:"",ini:"",kmi:0,p:plan0()});
 function norm(){
   S.cfg=S.cfg||{};if(!S.cfg.model)S.cfg.model="claude-opus-5-5";
   S.e=Array.isArray(S.e)?S.e:[];
   if(!Array.isArray(S.cars)||!S.cars.length)S.cars=[newCar("Meu carro")];
-  S.cars.forEach(c=>{if(!Array.isArray(c.p))c.p=plan0()});
+  S.cars.forEach(c=>{if(!Array.isArray(c.p))c.p=plan0();delete c.tanque});
   if(!S.cars.some(c=>c.id===S.car))S.car=S.cars[0].id;
   S.e.forEach(e=>{if(!e.c)e.c=S.car});
 }
@@ -401,7 +401,6 @@ function vFin(){
   h+=`<div class="grid"><div><small>Valor pago no carro</small><b>${pr?money(pr):"—"}</b><small>em ${fdate(c.ini)}</small></div>
   <div><small>Gastos pagos até hoje</small><b>${money(gN)}</b><small>na compra: ${M(gP)}</small></div>
   ${PG.length?`<div><small>Ganhos extras</small><b class="gain">+${money(rN)}</b><small>na compra: ${M(rP)}</small></div><div><small>Custo líquido de ganhos</small><b>${M(pr+gP-rP)}</b><small>a valor de ${fdate(c.ini)}</small></div>`:""}
-  <div><small>90% do CDI desde a compra</small><b>${ok?"+"+f((ft-1)*100,2)+"%":"—"}</b></div>
   <div><small>Custo em dinheiro de hoje</small><b>${M((pr+gP)*ft)}</b>${PG.length?`<small>líquido de ganhos: ${M((pr+gP-rP)*ft)}</small>`:""}</div>
   ${pg.length?`<div><small>Ganho por parcelar</small><b>${M(gain)}</b><small>rendimento enquanto as parcelas não venciam</small></div>`:""}</div>`;
   const add=(o,k,x)=>{const a=o[k]||(o[k]=[0,0]);a[0]+=x.v;a[1]+=x.p},cat={},yr={};PX.forEach(x=>{add(cat,x.t,x);add(yr,x.d.slice(0,4),x)});
@@ -497,7 +496,7 @@ function planForm(k){const c=car(),p=c.p.find(x=>x.k===k)||{k:"",n:"",km:"",m:12
   <label class="chk"><input id="f_on" type="checkbox" ${p.on?"checked":""}> Lembrar deste item</label><p id="fmsg" class="hint"></p>
   <div class="bar end">${k?`<button type="button" class="dang" data-a="pdel">Excluir</button><span class="sp"></span>`:""}<button type="button" data-a="close">Cancelar</button><button type="button" class="pri" data-a="psave">Salvar</button></div>`)}
 function carForm(id){const c=S.cars.find(x=>x.id===id)||{};ED={car:id||null};
-  open(`<h3>${id?"Editar veículo":"Novo veículo"}</h3>${inp("nome","Nome / modelo",c.nome||"")}${row(inp("placa","Placa",c.placa||""),inp("tanque","Tanque (L)",c.tanque||"","text","decimal"))}
+  open(`<h3>${id?"Editar veículo":"Novo veículo"}</h3>${row(inp("nome","Nome / modelo",c.nome||""),inp("placa","Placa",c.placa||""))}
   ${row(inp("ini","Data da compra (opcional)",c.ini||"","date"),inp("kmi","Km na compra",c.kmi?f(c.kmi,0):"","text","numeric"))}
   ${inp("preco","Valor pago no carro (R$, opcional)",c.preco?f(c.preco,2):"","text","decimal","0,00")}<p class="hint">Usado no Resumo financeiro. Se financiou, informe só a entrada e lance as prestações como 🏦 Financiamento (pode usar parcelas).</p><p id="fmsg" class="hint"></p>
   <div class="bar end">${id&&S.cars.length>1?`<button type="button" class="dang" data-a="cdel">Excluir</button><span class="sp"></span>`:""}${id&&id!==S.car?`<button type="button" data-a="cuse">Usar este</button>`:""}<button type="button" data-a="close">Cancelar</button><button type="button" class="pri" data-a="csave">Salvar</button></div>`)}
@@ -611,7 +610,7 @@ const ACT={
   ics:k=>ics(k),notif:()=>notifOn(),
   cedit:id=>carForm(id),cnew:()=>carForm(""),
   csave:()=>{const n=g("nome").value.trim();if(!n)return fmsg("Informe o nome.");let c=S.cars.find(x=>x.id===ED.car);if(!c){c=newCar(n);S.cars.push(c);S.car=c.id}
-    Object.assign(c,{nome:n,placa:g("placa").value.trim().toUpperCase(),tanque:num(g("tanque").value)||0,ini:g("ini").value,kmi:num(g("kmi").value)||0,preco:num(g("preco").value)||0});save();DLG.close();render()},
+    Object.assign(c,{nome:n,placa:g("placa").value.trim().toUpperCase(),ini:g("ini").value,kmi:num(g("kmi").value)||0,preco:num(g("preco").value)||0});save();DLG.close();render()},
   cuse:()=>{S.car=ED.car;save();DLG.close();render()},
   cdel:()=>{const c=S.cars.find(x=>x.id===ED.car),n=S.e.filter(e=>e.c===c.id).length;if(!confirm(`Excluir “${c.nome}” e seus ${n} lançamentos?`))return;
     S.cars=S.cars.filter(x=>x!==c);S.e=S.e.filter(e=>e.c!==c.id);norm();save();DLG.close();render()},
