@@ -196,7 +196,9 @@ const ents=()=>S.e.filter(e=>e.c===S.car);
 
 /* ---------- km ---------- */
 function kmPts(){const c=car(),p=[];if(c.ini&&c.kmi>0)p.push([c.ini,+c.kmi]);
-  ents().forEach(e=>{if(e.km>0)p.push([e.d,e.km])});if(c.kmd&&c.km>0)p.push([c.kmd,c.km]);
+  const es=ents();es.forEach(e=>{if(e.km>0)p.push([e.d,e.km])});
+  // leitura do botão de km: ignorada se contradiz algum lançamento (ex.: lançamento antigo com km maior)
+  if(c.kmd&&c.km>0&&!es.some(e=>e.km>0&&((e.d<=c.kmd&&e.km>c.km)||(e.d>c.kmd&&e.km<c.km))))p.push([c.kmd,c.km]);
   return p.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:a[1]-b[1])}
 function curKm(){return kmPts().reduce((m,p)=>Math.max(m,p[1]),0)}
 function rate(){const p=kmPts();if(p.length<2)return null;const L=p[p.length-1],lim=addD(L[0],-365);
@@ -326,9 +328,11 @@ function vHome(){
   const FL=flow(es),inM=x=>x.d.startsWith(ym),in12=x=>x.d>y1&&x.d<=t,FX=FL.filter(x=>!isG(x)),FG=FL.filter(isG);
   const mes=sum(FX.filter(inM)),ano=sum(FX.filter(in12)),gm=sum(FG.filter(inM)),ga=sum(FG.filter(in12));
   const ab=es.filter(e=>e.t==="ab"&&e.l>0&&e.d>y1),lt=ab.reduce((a,e)=>a+e.l,0);
-  // custo total por km: do lançamento com km mais antigo ao mais recente, para custo e km crescerem juntos
-  const kp=es.filter(e=>e.km>0).sort((a,b)=>a.d.localeCompare(b.d)||a.km-b.km);let ckt=null;
-  if(kp.length>1){const a=kp[0],b=kp[kp.length-1];if(b.km>a.km)ckt=sum(es.filter(e=>e.d>a.d&&e.d<=b.d&&e.t!=="nota"&&!isG(e)))/(b.km-a.km)}
+  // custo total por km: gastos desde a compra ÷ (km mais recente − km na compra);
+  // sem data ou km da compra, usa do lançamento com km mais antigo ao mais recente
+  const c0=car(),kp=kmPts();let ckt=null;
+  if(kp.length){const b=kp[kp.length-1],a=c0.ini&&c0.kmi>0?[c0.ini,+c0.kmi]:kp[0],ge=c0.ini&&c0.kmi>0;
+    if(b[1]>a[1])ckt=sum(es.filter(e=>(ge?e.d>=a[0]:e.d>a[0])&&e.d<=b[0]&&e.t!=="nota"&&!isG(e)))/(b[1]-a[1])}
   const due=dueList().filter(x=>!x.s.none).slice(0,4),bad=dueList().filter(x=>x.s.late||x.s.soon).length;
   let h=`<div class="hero"><div><b>${F.avg?f(F.avg,2):"—"}</b><span>${F.avg?"km/L médio":"km/L: lance 2 tanques cheios com km e litros"}</span></div><div class="r"><b>${F.last?f(F.last,2):"—"}</b><span>último</span></div></div>
   <div class="grid"><div><small>Gasto no mês</small><b>${money(mes)}</b>${gm?`<small>líquido de ganhos: ${money(mes-gm)}</small>`:""}</div><div><small>Últimos 12 meses</small><b>${money(ano)}</b>${ga?`<small>líquido de ganhos: ${money(ano-ga)}</small>`:""}</div>
@@ -416,7 +420,7 @@ function vFin(){
 
 function vSet(){
   const c=car();
-  return`<h2>Veículos</h2><ul>${S.cars.map(x=>`<li class="e" data-a="cedit" data-id="${x.id}"><span class="ic">🚗</span><div><b>${esc(x.nome)}</b><small>${esc(x.placa||"sem placa")} · ${f(x.id===c.id?curKm():x.km||0,0)} km</small></div><div class="r">${x.id===S.car?"<small>atual</small>":""}</div></li>`).join("")}</ul>
+  return`<h2>Veículos</h2><ul>${S.cars.map(x=>`<li class="e" data-a="cedit" data-id="${x.id}"><span class="ic">🚗</span><div><b>${esc(x.nome)}</b><small>${esc(x.placa||"sem placa")} · ${f(x.id===c.id?curKm():S.e.reduce((m,e)=>e.c===x.id&&e.km>m?e.km:m,x.km||0),0)} km</small></div><div class="r">${x.id===S.car?"<small>atual</small>":""}</div></li>`).join("")}</ul>
   <div class="bar end"><button type="button" class="sm" data-a="cnew">+ Adicionar veículo</button></div>
   <h2>Leitura de fotos</h2><div class="card">
   <p class="hint">Sem chave, o app usa OCR no próprio aparelho (baixa ~4 MB na primeira vez e depois funciona offline). Ele lê bem notas fiscais, mas erra com os dígitos de LCD das bombas. Com uma chave da API Anthropic (Claude), a leitura de bomba e de nota fica bem mais precisa; cada foto custa frações de centavo e é enviada só para a Anthropic.</p>
@@ -489,7 +493,6 @@ function saveForm(){
   if(o.km){const b=ents().find(e=>e.id!==o.id&&e.km>0&&((e.d<d&&e.km>o.km)||(e.d>d&&e.km<o.km)));
     if(b)return fmsg(`Km incoerente com ${TY[b.t][0]} de ${fdate(b.d)} (${f(b.km,0)} km). Confira data e km.`)}
   const i=S.e.findIndex(e=>e.id===o.id);if(i>=0)S.e[i]=o;else S.e.push(o);
-  const c=car();if(o.km>(c.km||0)&&d>=(c.kmd||"")){c.km=o.km;c.kmd=d}
   save();DLG.close();toast(i>=0?"Alterado.":"Salvo.");render();
 }
 function planForm(k){const c=car(),p=c.p.find(x=>x.k===k)||{k:"",n:"",km:"",m:12,on:1};ED={plan:k||null};
@@ -602,7 +605,8 @@ const ACT={
   del:()=>{if(!confirm("Apagar este lançamento?"))return;S.e=S.e.filter(x=>x.id!==ED.id);save();DLG.close();toast("Apagado.");render()},
   hf:id=>{HF=id;render()},hy:id=>{HY=id;render()},rp:id=>{RP=id;render()},rg:id=>{RG=+id;render()},cdi:()=>cdiSync(1),
   cap:(id,b)=>{const c=b.closest(".card").querySelector(".cap");if(c)c.textContent=id},
-  km:()=>{const x=num(prompt("Km atual no painel:",f(curKm(),0)));if(!(x>0))return;const c=car();c.km=x;c.kmd=today();save();render();toast("Km atualizado.")},
+  km:()=>{const x=num(prompt("Km atual no painel:",f(curKm(),0)));if(!(x>0))return;
+    const mx=ents().reduce((m,e)=>Math.max(m,e.km||0),0);if(x<mx)return toast("Km menor que o de um lançamento ("+f(mx,0)+" km). Confira o valor.",1);const c=car();c.km=x;c.kmd=today();save();render();toast("Km atualizado.")},
   done:k=>{const p=car().p.find(x=>x.k===k);openForm(p.t||"man",null,[k])},
   pedit:k=>planForm(k),pnew:()=>planForm(""),
   psave:()=>{const n=g("n").value.trim();if(!n)return fmsg("Dê um nome ao item.");const km=num(g("km").value)||0,m=num(g("m").value)||0;if(!km&&!m)return fmsg("Informe km, meses ou ambos.");
