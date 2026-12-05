@@ -1,6 +1,6 @@
-// Rodagem service worker: abre instantâneo do cache e confere atualização em segundo plano.
-// A conferência usa requisição condicional (ETag): sem mudança, o servidor responde 304 e quase nada trafega.
-const C = "rodagem-v2", EXT = "rodagem-ext", META = "rodagem-meta";
+// Rodagem service worker: o app abre sempre do cache do aparelho, sem consultar a rede.
+// Atualização só sob demanda (botão "Buscar atualização" em Ajustes).
+const C = "rodagem-v3", EXT = "rodagem-ext", META = "rodagem-meta";
 const A = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 // cache:"reload" para não reaproveitar cópia antiga do cache HTTP do navegador
@@ -11,32 +11,31 @@ self.addEventListener("activate", e => {
     .then(() => self.clients.claim()));
 });
 
-const isPage = u => /\/$|\/index\.html$/.test(u.pathname);
-async function revalidate(e, c, m) {
-  const r = e.request, u = new URL(r.url);
-  const old = m && isPage(u) ? m.clone() : null; // copiar já: a original vai para a tela
-  let x;
-  try { x = await fetch(r.url, { cache: "no-cache", credentials: "same-origin" }); } catch (err) { return null; }
-  if (!x.ok || x.redirected) return x;
-  const changed = old && (await old.text()) !== (await x.clone().text());
-  await c.put(r, x.clone());
-  if (changed) { // avisa a tela para recarregar com a versão nova
-    const id = e.resultingClientId || e.clientId;
-    const w = id ? [await self.clients.get(id)].filter(Boolean) : [];
-    (w.length ? w : await self.clients.matchAll({ type: "window" })).forEach(cl => cl.postMessage("rodagem:nova-versao"));
-  }
-  return x;
+// Botão "Buscar atualização": uma requisição condicional do index.html (sem mudança = resposta 304, quase sem dados).
+// Só se mudou baixa o resto e troca o cache. Responde "nova", "igual" ou "erro".
+async function atualizar() {
+  const c = await caches.open(C), old = await c.match("index.html");
+  const x = await fetch("index.html", { cache: "no-cache" });
+  if (!x.ok) throw Error(x.status);
+  const t = await x.clone().text();
+  if (old && (await old.text()) === t) return "igual";
+  const rest = await Promise.all(A.slice(2).map(u => fetch(u, { cache: "no-cache" })));
+  if (rest.some(y => !y.ok)) throw Error("arquivo");
+  await Promise.all([c.put("./", x.clone()), c.put("index.html", x), ...rest.map((y, i) => c.put(A[i + 2], y))]);
+  return "nova";
 }
+self.addEventListener("message", e => {
+  if (e.data !== "rodagem:atualizar" || !e.ports[0]) return;
+  e.waitUntil(atualizar().catch(() => "erro").then(r => e.ports[0].postMessage(r)));
+});
 
 self.addEventListener("fetch", e => {
   const r = e.request;
   if (r.method !== "GET") return;
   const u = new URL(r.url);
   if (u.origin === location.origin) {
-    // stale-while-revalidate, com a revalidação protegida por waitUntil
-    const p = caches.open(C).then(c => c.match(r, { ignoreSearch: true }).then(m => ({ c, m, n: revalidate(e, c, m) })));
-    e.waitUntil(p.then(o => o.n));
-    e.respondWith(p.then(o => o.m || o.n.then(x => x || Response.error())));
+    // só do cache; a rede é usada apenas para algo que ainda não está guardado
+    e.respondWith(caches.open(C).then(c => c.match(r, { ignoreSearch: true }).then(m => m || fetch(r).then(x => { if (x.ok) c.put(r, x.clone()); return x; }))));
   } else if (/(^|\.)jsdelivr\.net$|tessdata|projectnaptha/.test(u.hostname)) {
     // leitor OCR: baixa uma vez e guarda
     e.respondWith(caches.open(EXT).then(c => c.match(r).then(m => m || fetch(r).then(x => { if (x.ok) c.put(r, x.clone()); return x; }))));

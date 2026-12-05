@@ -129,6 +129,7 @@ svg text{fill:var(--mut);font-size:10px;font-family:inherit}
 <script>
 (()=>{
 "use strict";
+const VER="05/12/2026"; // data da versão publicada (mostrada em Ajustes)
 const K="rodagem:v2",D=document,$=s=>D.querySelector(s),V=$("#v"),DLG=$("#dlg"),FRM=$("#frm");
 const TY={ab:["Abastecimento","⛽"],man:["Manutenção","🔧"],ipva:["IPVA","🏛️"],lic:["Licenciamento","📄"],seg:["Seguro","🛡️"],multa:["Multa","🚨"],ped:["Pedágio","🛣️"],est:["Estacionamento","🅿️"],lav:["Lavagem","🧽"],ace:["Peças e acessórios","🛒"],tax:["Taxas e documentos","🧾"],fin:["Financiamento","🏦"],out:["Outros","💸"],gan:["Ganho extra","💰"],nota:["Anotação","📝"]};
 // ordem alfabética (é a ordem do seletor)
@@ -425,7 +426,8 @@ function vSet(){
   <h2>Backup</h2><div class="card"><p class="hint">Os dados ficam só neste aparelho. Faça backup de vez em quando (o arquivo não inclui a chave da API).${S.cfg.bk?" Último backup: "+fdate(S.cfg.bk)+".":""}</p>
   <div class="bar"><button type="button" class="sm" data-a="exj">⬇️ Backup (.json)</button><button type="button" class="sm" data-a="exc">⬇️ Planilha (.csv)</button><button type="button" class="sm" data-a="imp">⬆️ Importar backup</button></div>
   <p class="hint" style="margin:0">Importar .json substitui tudo. Importar .csv (formato do app antigo: data;km;litros;valor;cheio) adiciona abastecimentos.</p></div>
-  ${IP?`<h2>Instalar</h2><button type="button" class="pri" data-a="install">Instalar app no aparelho</button>`:""}
+  <h2>Aplicativo <small>versão de ${VER}</small></h2><div class="card"><p class="hint">O app abre sempre do aparelho, sem usar a internet. Quando houver uma versão nova publicada, toque abaixo.</p>
+  <div class="bar" style="margin:0"><button type="button" class="sm" data-a="upd">🔄 Buscar atualização</button>${IP?`<button type="button" class="sm pri" data-a="install">Instalar app no aparelho</button>`:""}</div></div>
   <h2>Zona de perigo</h2><button type="button" class="sm dang" data-a="wipe">Apagar todos os dados</button>
   <p class="mut" style="margin-top:24px">Rodagem · sem anúncios, sem rastreio, sem servidor.</p>`}
 
@@ -556,6 +558,22 @@ function ics(k){const c=car(),p=c.p.find(x=>x.k===k),s=pst(p,curKm(),rate()),d=(
   dl("lembrete-"+k+".ics",["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Rodagem//PT-BR","BEGIN:VEVENT","UID:"+uid()+"@rodagem","DTSTAMP:"+st,"DTSTART;VALUE=DATE:"+d,"SUMMARY:"+c.nome+": "+p.n,"DESCRIPTION:"+ds,"BEGIN:VALARM","TRIGGER:-P7D","ACTION:DISPLAY","DESCRIPTION:"+p.n,"END:VALARM","END:VEVENT","END:VCALENDAR"].join("\r\n"),"text/calendar");
   toast("Abra o arquivo para adicionar à agenda (aviso 7 dias antes).")}
 
+/* ---------- atualização sob demanda ---------- */
+let UPB=0;
+async function upd(){
+  const sw=navigator.serviceWorker;if(UPB)return;
+  if(!sw||!sw.controller)return toast("Atualização indisponível neste navegador.",1);
+  if(!navigator.onLine)return toast("Sem internet.",1);
+  UPB=1;toast("Buscando atualização…");
+  try{const reg=await sw.getRegistration();let swNew=false;
+    try{await reg.update();swNew=!!(reg.installing||reg.waiting)}catch(e){}
+    const r=await new Promise(ok=>{const ch=new MessageChannel();ch.port1.onmessage=e=>ok(e.data);sw.controller.postMessage("rodagem:atualizar",[ch.port2]);setTimeout(()=>ok("erro"),30000)});
+    if(swNew)await new Promise(ok=>{sw.addEventListener("controllerchange",ok,{once:true});setTimeout(ok,10000)});
+    if(r==="nova"||swNew){toast("Atualizado! Recarregando…");setTimeout(()=>location.reload(),700)}
+    else if(r==="igual")toast("Você já está com a versão mais recente.");
+    else toast("Não foi possível buscar a atualização. Tente de novo.",1)}
+  finally{UPB=0}}
+
 /* ---------- backup ---------- */
 function exJ(){const o=JSON.parse(JSON.stringify(S));delete o.cfg.key;S.cfg.bk=today();save();dl("rodagem-backup-"+today()+".json",JSON.stringify(o),"application/json");render()}
 function exC(){const q=s=>'"'+String(s==null?"":s).replace(/"/g,'""')+'"',L=[["veiculo","data","tipo","valor","parcelas","km","litros","tanque_cheio","combustivel","itens","descricao"].join(";")];
@@ -599,7 +617,7 @@ const ACT={
     S.cars=S.cars.filter(x=>x!==c);S.e=S.e.filter(e=>e.c!==c.id);norm();save();DLG.close();render()},
   skey:()=>{S.cfg.key=$("#s_key").value.trim();S.cfg.model=$("#s_model").value;save();toast(S.cfg.key?"Chave salva neste aparelho.":"Leitura por IA desativada.")},
   theme:id=>{S.cfg.theme=id;theme();save();render()},
-  exj:()=>exJ(),exc:()=>exC(),imp:()=>$("#fin").click(),
+  upd:()=>upd(),exj:()=>exJ(),exc:()=>exC(),imp:()=>$("#fin").click(),
   install:async()=>{if(!IP)return;IP.prompt();await IP.userChoice;IP=null;render()},
   wipe:()=>{if(!confirm("Apagar TODOS os dados deste aparelho? Faça um backup antes."))return;if(!confirm("Tem certeza? Não dá para desfazer."))return;localStorage.removeItem(K);localStorage.removeItem(CK);CD=CX=null;load();render();toast("Dados apagados.")}
 };
@@ -619,16 +637,8 @@ addEventListener("hashchange",()=>{if(DLG.open)DLG.close();render()});
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();IP=e;render()});
 addEventListener("storage",e=>{if(e.key===K){load();render()}});
 load();theme();render();
-if("serviceWorker"in navigator&&location.protocol!=="file:"){
-  addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").then(()=>{writeDue();notify()}).catch(()=>{})});
-  // nova versão publicada: recarrega (se houver formulário aberto, espera ele fechar)
-  let up=0;const reload=()=>{if(DLG.open)up=1;else location.reload()};
-  navigator.serviceWorker.addEventListener("message",e=>{if(e.data==="rodagem:nova-versao")reload()});
-  DLG.addEventListener("close",()=>{if(up)location.reload()});
-  // app voltando do segundo plano: confere atualização no máximo a cada 6 h (requisição condicional, ~0 dados se nada mudou)
-  let ck=Date.now();D.addEventListener("visibilitychange",()=>{if(D.visibilityState==="visible"&&navigator.onLine&&Date.now()-ck>216e5&&navigator.serviceWorker.controller){ck=Date.now();
-    fetch("./").catch(()=>{});navigator.serviceWorker.getRegistration().then(r=>r&&r.update()).catch(()=>{})}});
-}
+// updateViaCache "all": o navegador confere o sw.js pelo cache HTTP (no máximo ~1x/dia), não a cada abertura
+if("serviceWorker"in navigator&&location.protocol!=="file:")addEventListener("load",()=>{navigator.serviceWorker.register("sw.js",{updateViaCache:"all"}).then(()=>{writeDue();notify()}).catch(()=>{})});
 })();
 </script>
 </body>
