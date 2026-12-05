@@ -9,9 +9,9 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <style>
-:root{--bg:#edf1f3;--sf:#fff;--ink:#14232b;--mut:#5b6e77;--ln:#d3dce0;--ac:#0b6e63;--on:#fff;--bad:#b3261e;--warn:#a35f00;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1519;--sf:#172126;--ink:#e5eef0;--mut:#93a7af;--ln:#27353b;--ac:#4cc9b0;--on:#06201b;--bad:#ff8a80;--warn:#ffb74d;color-scheme:dark}}
-:root[data-theme=dark]{--bg:#0e1519;--sf:#172126;--ink:#e5eef0;--mut:#93a7af;--ln:#27353b;--ac:#4cc9b0;--on:#06201b;--bad:#ff8a80;--warn:#ffb74d;color-scheme:dark}
+:root{--bg:#edf1f3;--sf:#fff;--ink:#14232b;--mut:#5b6e77;--ln:#d3dce0;--ac:#0b6e63;--on:#fff;--bad:#b3261e;--warn:#a35f00;--ok:#1b7f3b;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1519;--sf:#172126;--ink:#e5eef0;--mut:#93a7af;--ln:#27353b;--ac:#4cc9b0;--on:#06201b;--bad:#ff8a80;--warn:#ffb74d;--ok:#7bd88f;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e1519;--sf:#172126;--ink:#e5eef0;--mut:#93a7af;--ln:#27353b;--ac:#4cc9b0;--on:#06201b;--bad:#ff8a80;--warn:#ffb74d;--ok:#7bd88f;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
@@ -63,6 +63,7 @@ textarea{resize:vertical}
 .its .chk{font-size:.85rem;margin:0;padding:4px 0}
 .hint{color:var(--mut);font-size:.8rem;margin:0 0 12px}
 .err{color:var(--bad)}
+.gain{color:var(--ok)}
 button,.btn{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--ln);background:var(--sf);color:var(--ink);padding:10px 14px;display:inline-block;text-align:center}
 .pri{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:650}
 .dang{color:var(--bad);border-color:var(--bad)}
@@ -97,6 +98,15 @@ svg text{fill:var(--mut);font-size:10px;font-family:inherit}
 #toast.on{opacity:1}
 .empty{color:var(--mut);padding:10px 2px;font-size:.9rem}
 .tip{background:var(--sf);border:1px dashed var(--ac);border-radius:14px;padding:12px;font-size:.88rem;margin-top:10px}
+.tb{display:grid;grid-template-columns:1fr auto auto;gap:6px 12px;font-size:.85rem;align-items:baseline}
+.tb.c2{grid-template-columns:1fr auto}
+.tb .h{color:var(--mut);font-size:.75rem}
+.tb .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tb .t{font-weight:650;border-top:1px solid var(--ln);padding-top:6px}
+.hero.sm{flex-direction:column;align-items:stretch}
+.hero.sm b{font-size:1.6rem;white-space:nowrap}
+.hero.sm .r{text-align:left;border-top:1px solid #fff3;padding-top:6px}
+.hero.sm .r b{font-size:1.05rem;display:inline;margin-right:6px}
 </style>
 </head>
 <body>
@@ -120,11 +130,16 @@ svg text{fill:var(--mut);font-size:10px;font-family:inherit}
 (()=>{
 "use strict";
 const K="rodagem:v2",D=document,$=s=>D.querySelector(s),V=$("#v"),DLG=$("#dlg"),FRM=$("#frm");
-const TY={ab:["Abastecimento","⛽"],man:["Manutenção","🔧"],ipva:["IPVA","🏛️"],lic:["Licenciamento","📄"],seg:["Seguro","🛡️"],multa:["Multa","🚨"],ped:["Pedágio","🛣️"],est:["Estacionamento","🅿️"],lav:["Lavagem","🧽"],ace:["Peças e acessórios","🛒"],tax:["Taxas e documentos","🧾"],fin:["Financiamento","🏦"],out:["Outros","💸"],nota:["Anotação","📝"]};
-const COMB={g:"Gasolina comum",ga:"Gasolina aditivada",e:"Etanol",d:"Diesel",gnv:"GNV"};
+const TY={ab:["Abastecimento","⛽"],man:["Manutenção","🔧"],ipva:["IPVA","🏛️"],lic:["Licenciamento","📄"],seg:["Seguro","🛡️"],multa:["Multa","🚨"],ped:["Pedágio","🛣️"],est:["Estacionamento","🅿️"],lav:["Lavagem","🧽"],ace:["Peças e acessórios","🛒"],tax:["Taxas e documentos","🧾"],fin:["Financiamento","🏦"],out:["Outros","💸"],gan:["Ganho extra","💰"],nota:["Anotação","📝"]};
+// ordem alfabética (é a ordem do seletor)
+const COMB={ea:"Etanol aditivado",e:"Etanol comum",ex:"Etanol comum + aditivo",ga:"Gasolina aditivada",g:"Gasolina comum"};
+const COMB0={d:"Diesel",gnv:"GNV"}; // legado: só para exibir lançamentos antigos
+const cName=k=>COMB[k]||COMB0[k]||"";
+const cBase=k=>/^e/.test(k||"")?"e":k==="d"||k==="gnv"?k:"g"; // consumo agrupa Etanol x Gasolina
+const isG=x=>x.t==="gan";
 // [chave, nome, km, meses, tipo de despesa que conta como "feito"]
 const PLAN0=[["oleo","Óleo do motor",10000,12],["foleo","Filtro de óleo",10000,12],["rev","Revisão programada",10000,12],["far","Filtro de ar do motor",20000,24],["fcab","Filtro do ar-condicionado",10000,12],["fcomb","Filtro de combustível",20000,24],["velas","Velas de ignição",40000,48],["alin","Alinhamento e balanceamento",10000,12],["rod","Rodízio de pneus",10000,12],["freio","Fluido de freio",0,24],["past","Pastilhas e discos (inspeção)",20000,24],["arref","Líquido de arrefecimento",40000,36],["correia","Correias (inspeção)",60000,60],["pneu","Pneus (desgaste/validade)",40000,60],["bat","Bateria (teste)",0,24],["palh","Palhetas do limpador",0,12],["ipva","IPVA",0,12,"ipva"],["lic","Licenciamento",0,12,"lic"],["seg","Renovação do seguro",0,12,"seg"]];
-let S,ED=null,TRI=[],HF="all",HY="",RP="12m",IP=null,TW=null;
+let S,ED=null,TRI=[],HF="all",HY="",RP="12m",RG=0,IP=null,TW=null;
 
 /* ---------- util ---------- */
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -134,13 +149,21 @@ const pd=s=>{const a=s.split("-").map(Number);return new Date(a[0],a[1]-1,a[2])}
 const addM=(s,m)=>{const x=pd(s);x.setMonth(x.getMonth()+m);return iso(x)};
 const addD=(s,n)=>{const x=pd(s);x.setDate(x.getDate()+n);return iso(x)};
 const dd=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+// soma meses sem "pular" o mês (31/01 + 1 mês = 28 ou 29/02)
+const addMc=(s,m)=>{const a=s.split("-").map(Number),mo=a[1]-1+m;return iso(new Date(a[0],mo,Math.min(a[2],new Date(a[0],mo+1,0).getDate())))};
+const dn=s=>Date.UTC(+s.slice(0,4),+s.slice(5,7)-1,+s.slice(8,10))/864e5;
 const f=(n,d)=>(+n).toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
-const money=n=>"R$ "+f(n,2);
+const money=n=>(n<0?"−R$ ":"R$ ")+f(Math.abs(n),2);
 const fdate=s=>s?s.slice(8,10)+"/"+s.slice(5,7)+"/"+s.slice(0,4):"";
 const MES=["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
 const mlabel=k=>MES[+k.slice(5,7)-1]+"/"+k.slice(2,4);
 const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"})[c]);
 const sum=a=>a.reduce((t,e)=>t+(e.v||0),0);
+// parcelas: 1ª na data do lançamento, demais no mesmo dia dos meses seguintes; a última absorve os centavos
+function parts(e){const n=e.np>1?Math.round(e.np):1,v=e.v||0;if(n<2)return[[e.d,v]];
+  const p=Math.round(v/n*100)/100,r=[];for(let i=0;i<n;i++)r.push([addMc(e.d,i),i<n-1?p:Math.round((v-p*(n-1))*100)/100]);return r}
+// fluxo de caixa: cada parcela vira {d,v,t,e}
+const flow=L=>{const r=[];L.forEach(e=>{if(e.v>0)parts(e).forEach(p=>r.push({d:p[0],v:p[1],t:e.t,e}))});return r};
 function num(s){s=String(s==null?"":s).trim().replace(/[^\d.,-]/g,"");if(!s)return NaN;
   if(s.indexOf(",")>-1)s=s.replace(/\./g,"").replace(",",".");else if(/^\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,"");return parseFloat(s)}
 function rel(n){if(n==null)return"";const a=Math.abs(n),w=a<45?a+" dia"+(a===1?"":"s"):a<540?Math.round(a/30.4)+" meses":f(a/365,1)+" anos";return n<0?"há "+w:n===0?"hoje":"em "+w}
@@ -189,7 +212,7 @@ function fuel(){
     if(lf>=0){al+=e.l;ac+=e.v;
       if(e.cheio){const km=e.km-s[lf].km;
         if(km>0&&al>0){st[e.id]={kml:km/al,ckm:ac/km,km};sk+=km;sl+=al;sc+=ac;last=km/al;
-          const k=e.comb==="e"?"e":e.comb==="d"?"d":e.comb==="gnv"?"gnv":"g",b=by[k]||(by[k]={k:0,l:0,c:0});b.k+=km;b.l+=al;b.c+=ac}
+          const k=cBase(e.comb),b=by[k]||(by[k]={k:0,l:0,c:0});b.k+=km;b.l+=al;b.c+=ac}
         lf=i;al=0;ac=0}}
     else if(e.cheio)lf=i});
   return{st,avg:sl?sk/sl:null,ckm:sk?sc/sk:null,last,by,ser:s.filter(e=>st[e.id]).map(e=>[e.d,st[e.id].kml])};
@@ -216,13 +239,15 @@ function writeDue(){if(!("caches"in window))return;
 
 /* ---------- gráficos (SVG leve, uma cor) ---------- */
 function bars(data,fmt){
-  const W=340,H=130,P=16,mx=Math.max(...data.map(d=>d[1]),1),bw=(W-8)/data.length;
-  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Gastos por mês"><line x1="0" y1="${H-P}" x2="${W}" y2="${H-P}" stroke="var(--ln)"/>`;
-  data.forEach((d,i)=>{const h=d[1]/mx*(H-P-14),x=4+i*bw+bw*.18,w=bw*.64;
-    s+=`<g data-a="cap" data-id="${esc(d[2]+": "+fmt(d[1]))}"><rect x="${4+i*bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>`+
-      (h>0?`<path d="M${x},${H-P}V${H-P-h+3}q0,-3 3,-3h${w-6}q3,0 3,3V${H-P}z" fill="var(--ac)"><title>${esc(d[2]+": "+fmt(d[1]))}</title></path>`:"")+
+  const W=340,H=130,P=16,T=14,mx=Math.max(...data.map(d=>d[1]),0),mn=Math.min(...data.map(d=>d[1]),0),sp=(mx-mn)||1,bw=(W-8)/data.length,
+    Y=v=>T+(mx-v)/sp*(H-P-T),y0=Y(0);
+  let s=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Valores por mês"><line x1="0" y1="${y0.toFixed(1)}" x2="${W}" y2="${y0.toFixed(1)}" stroke="var(--ln)"/>`;
+  data.forEach((d,i)=>{const v=d[1],h=Math.abs(Y(v)-y0),x=4+i*bw+bw*.18,w=bw*.64,r=Math.min(3,h/2);
+    s+=`<g data-a="cap" data-id="${esc(d[2]+": "+fmt(v))}"><rect x="${4+i*bw}" y="0" width="${bw}" height="${H}" fill="transparent"/>`+
+      (v>0&&h>0?`<path d="M${x},${y0}V${y0-h+r}q0,-${r} ${r},-${r}h${w-2*r}q${r},0 ${r},${r}V${y0}z" fill="var(--ac)"><title>${esc(d[2]+": "+fmt(v))}</title></path>`:
+       v<0&&h>0?`<path d="M${x},${y0}V${y0+h-r}q0,${r} ${r},${r}h${w-2*r}q${r},0 ${r},-${r}V${y0}z" fill="var(--ok)"><title>${esc(d[2]+": "+fmt(v))}</title></path>`:"")+
       `<text x="${x+w/2}" y="${H-3}" text-anchor="middle">${esc(d[0])}</text></g>`});
-  return s+`<text x="0" y="9">máx ${esc(fmt(mx))}</text></svg>`}
+  return s+`<text x="0" y="9">máx ${esc(fmt(mx))}${mn<0?" · mín "+esc(fmt(mn)):""}</text></svg>`}
 function line(pts,fmt,lab){
   if(pts.length<2)return`<p class="empty">Ainda faltam dados (${pts.length}/2 pontos).</p>`;
   const W=340,H=130,P=14,ys=pts.map(p=>p[1]),lo=Math.min(...ys),hi=Math.max(...ys),sp=hi-lo||1,
@@ -232,10 +257,59 @@ function line(pts,fmt,lab){
   return s+`<text x="0" y="9">${esc(fmt(hi))}</text><text x="0" y="${H-2}">${esc(fmt(lo))} · ${esc(fdate(pts[0][0]))} a ${esc(fdate(pts[pts.length-1][0]))}</text></svg>`}
 function months(n){const r=[],t=new Date();for(let i=n-1;i>=0;i--)r.push(iso(new Date(t.getFullYear(),t.getMonth()-i,1)).slice(0,7));return r}
 
+/* ---------- CDI (Banco Central, SGS série 12: % ao dia útil) ----------
+   Guardado à parte (não vai no backup; é só cache) e bem compacto:
+   d = diferença em dias entre dias úteis consecutivos (1 caractere por dia),
+   r = taxas em sequências repetidas "taxa*vezes".
+   Só baixa o que falta: o começo, se um carro precisar de datas mais antigas,
+   e o fim, no máximo a cada 45 dias (intervalo entre reuniões do Copom).
+   Os dias depois do último dado usam a última taxa (ela só muda no Copom). */
+const CK="rodagem:cdi",CDI_DIAS=45;let CD=null,CX=null,CB=0,CE="";
+function cdiLoad(){if(!CD){try{CD=JSON.parse(localStorage.getItem(CK))}catch(e){}CD=CD||{}}return CD}
+function cdiRaw(o){const days=[],vals=[];if(!o.s)return{days,vals};let x=dn(o.s);
+  for(let i=0;i<o.d.length;i++){x+=o.d.charCodeAt(i)-48;days.push(x)}
+  o.r.split(",").forEach(q=>{const p=q.split("*");for(let j=+p[1]||1;j>0;j--)vals.push(p[0])});return{days,vals}}
+// índice acumulado de 90% do CDI: I[i] = fator de todos os dias úteis antes de days[i]
+function cdiDec(){if(CX)return CX;const o=cdiLoad();if(!o.s)return null;const R=cdiRaw(o),n=R.days.length;if(!n||R.vals.length!==n)return null;
+  const I=new Float64Array(n+1);I[0]=1;for(let i=0;i<n;i++)I[i+1]=I[i]*(1+.009*parseFloat(R.vals[i]));
+  return CX={days:R.days,I,lf:1+.009*parseFloat(R.vals[n-1])}}
+function cdiI(X,s){const q=dn(s),D=X.days,n=D.length;let lo=0,hi=n;while(lo<hi){const m=(lo+hi)>>1;if(D[m]<q)lo=m+1;else hi=m}
+  let v=X.I[lo];if(lo===n){let k=0;for(let x=D[n-1]+1;x<q;x++){const w=(x+4)%7;if(w&&w<6)k++}v*=Math.pow(X.lf,k)}return v}
+// data mais antiga que algum cálculo vai precisar
+function cdiNeed(){let m=null;S.cars.forEach(c=>{if(!c.ini)return;let x=c.ini;S.e.forEach(e=>{if(e.c===c.id&&e.d<x)x=e.d});if(!m||x<m)m=x});return m}
+async function sgs(a,b){const r=[];
+  for(let x=a;x<=b;){const y=[addD(addMc(x,108),-1),b].sort()[0]; // a API limita séries diárias a 10 anos por consulta
+    const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);let res;
+    try{res=await fetch(`https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados?formato=json&dataInicial=${fdate(x)}&dataFinal=${fdate(y)}`,{signal:ac.signal})}
+    catch(e){throw Error(e.name==="AbortError"?"tempo esgotado":"sem conexão com o Banco Central")}finally{clearTimeout(tm)}
+    if(res.status!==404){if(!res.ok)throw Error("Banco Central respondeu "+res.status);const j=await res.json().catch(()=>null);if(!Array.isArray(j))throw Error("resposta inesperada");
+      j.forEach(o=>{const m=/^(\d\d)\/(\d\d)\/(\d{4})$/.exec(o.data),v=String(o.valor).trim();if(m&&parseFloat(v)>=0)r.push([m[3]+"-"+m[2]+"-"+m[1],v])})}
+    x=addD(y,1)}
+  return r}
+function cdiTxt(){const o=cdiLoad();if(CB)return"Atualizando o CDI…";let s=CE?"Não foi possível atualizar o CDI ("+CE+"). ":"";
+  if(o.e)s+=`CDI do Banco Central até ${fdate(o.e)}${dd(o.e,today())>4?" (dias seguintes estimados com a última taxa)":""}. Próxima atualização automática a partir de ${fdate(addD(o.u,CDI_DIAS+1))}.`;
+  else s+=navigator.onLine?"CDI ainda não baixado.":"Sem internet: o CDI será baixado quando você abrir esta tela conectado.";return s}
+async function cdiSync(force){
+  const o=cdiLoad(),t=today(),need=cdiNeed();if(CB||!need||!navigator.onLine)return;
+  const head=!o.s||need<o.from,tail=!o.s||force||!o.u||dd(o.u,t)>CDI_DIAS;
+  if((!head&&!tail)||(!force&&o.f===t))return; // nada a fazer, ou já falhou hoje
+  CB=1;CE="";const st=$("#cdist");if(st)st.textContent=cdiTxt();
+  try{const R=cdiRaw(o),got=[];
+    if(!o.s)got.push(...await sgs(need,t));
+    else{if(head)got.push(...await sgs(need,addD(o.from,-1)));if(tail&&o.e<t)got.push(...await sgs(addD(o.e,1),t))}
+    const M=new Map();R.days.forEach((x,i)=>M.set(x,R.vals[i]));got.forEach(a=>M.set(dn(a[0]),a[1]));
+    const ks=[...M.keys()].sort((a,b)=>a-b);if(!ks.length)throw Error("sem dados");
+    let d="",r=[],pv=null,k=0;ks.forEach((x,i)=>{d+=String.fromCharCode(48+(i?x-ks[i-1]:0));const v=M.get(x);if(v===pv)k++;else{if(pv!=null)r.push(pv+(k>1?"*"+k:""));pv=v;k=1}});r.push(pv+(k>1?"*"+k:""));
+    const iso1=n=>new Date(n*864e5).toISOString().slice(0,10);
+    CD={from:o.from&&o.from<need?o.from:need,s:iso1(ks[0]),e:iso1(ks[ks.length-1]),d,r:r.join(","),u:tail?t:o.u};CX=null;
+    localStorage.setItem(CK,JSON.stringify(CD))}
+  catch(e){CE=e.message;o.f=t;try{localStorage.setItem(CK,JSON.stringify(o))}catch(x){}}
+  CB=0;if(view()==="fin")render()}
+
 /* ---------- views ---------- */
 function liE(e,F){const t=TY[e.t]||TY.out,x=F&&F.st[e.id];let sub=fdate(e.d);
-  if(e.km)sub+=" · "+f(e.km,0)+" km";if(e.t==="ab"&&e.l)sub+=" · "+f(e.l,2)+" L · "+money(e.v/e.l)+"/L"+(e.cheio?"":" · parcial");
-  return`<li class="e" data-a="edit" data-id="${e.id}"><span class="ic">${t[1]}</span><div><b>${t[0]}</b><small>${sub}</small>${e.n?`<small class="n">${esc(e.n)}</small>`:""}</div><div class="r"><b>${e.v||e.t!=="nota"?money(e.v||0):""}</b>${x?`<small>${f(x.kml,2)} km/L</small>`:""}</div></li>`}
+  if(e.km)sub+=" · "+f(e.km,0)+" km";if(e.t==="ab"&&e.l)sub+=" · "+f(e.l,2)+" L · "+money(e.v/e.l)+"/L"+(e.cheio?"":" · parcial");if(e.t==="ab"&&e.comb)sub+=" · "+cName(e.comb);
+  return`<li class="e" data-a="edit" data-id="${e.id}"><span class="ic">${t[1]}</span><div><b>${t[0]}</b><small>${sub}</small>${e.n?`<small class="n">${esc(e.n)}</small>`:""}</div><div class="r">${isG(e)?`<b class="gain">+${money(e.v||0)}</b>`:`<b>${e.v||e.t!=="nota"?money(e.v||0):""}</b>`}${e.np>1?`<small>${e.np}x ${money(parts(e)[0][1])}</small>`:""}${x?`<small>${f(x.kml,2)} km/L</small>`:""}</div></li>`}
 function plCard(x,btns){const p=x.p,s=x.s,c=s.late?"late":s.soon?"soon":"";
   const iv=[p.km?f(p.km,0)+" km":"",p.m?p.m+" meses":""].filter(Boolean).join(" ou ");
   let st="",info="";
@@ -247,33 +321,37 @@ function plCard(x,btns){const p=x.p,s=x.s,c=s.late?"late":s.soon?"soon":"";
 
 function vHome(){
   const es=ents(),F=fuel(),t=today(),ym=t.slice(0,7),y1=addD(t,-365),r=rate();
-  const mes=sum(es.filter(e=>e.d.startsWith(ym))),ano=sum(es.filter(e=>e.d>y1));
+  // valores pelo fluxo de parcelas; ganhos à parte
+  const FL=flow(es),inM=x=>x.d.startsWith(ym),in12=x=>x.d>y1&&x.d<=t,FX=FL.filter(x=>!isG(x)),FG=FL.filter(isG);
+  const mes=sum(FX.filter(inM)),ano=sum(FX.filter(in12)),gm=sum(FG.filter(inM)),ga=sum(FG.filter(in12));
   const ab=es.filter(e=>e.t==="ab"&&e.l>0&&e.d>y1),lt=ab.reduce((a,e)=>a+e.l,0);
-  const p=kmPts();let ckt=null;if(p.length>1){const a=p[0],b=p[p.length-1];if(b[1]>a[1])ckt=sum(es.filter(e=>e.d>a[0]&&e.d<=b[0]&&e.t!=="nota"))/(b[1]-a[1])}
+  const p=kmPts();let ckt=null;if(p.length>1){const a=p[0],b=p[p.length-1];if(b[1]>a[1])ckt=sum(es.filter(e=>e.d>a[0]&&e.d<=b[0]&&e.t!=="nota"&&!isG(e)))/(b[1]-a[1])}
   const due=dueList().filter(x=>!x.s.none).slice(0,4),bad=dueList().filter(x=>x.s.late||x.s.soon).length;
   let h=`<div class="hero"><div><b>${F.avg?f(F.avg,2):"—"}</b><span>${F.avg?"km/L médio":"km/L: lance 2 tanques cheios com km e litros"}</span></div><div class="r"><b>${F.last?f(F.last,2):"—"}</b><span>último</span></div></div>
-  <div class="grid"><div><small>Gasto no mês</small><b>${money(mes)}</b></div><div><small>Últimos 12 meses</small><b>${money(ano)}</b></div>
+  <div class="grid"><div><small>Gasto no mês</small><b>${money(mes)}</b>${gm?`<small>líquido de ganhos: ${money(mes-gm)}</small>`:""}</div><div><small>Últimos 12 meses</small><b>${money(ano)}</b>${ga?`<small>líquido de ganhos: ${money(ano-ga)}</small>`:""}</div>
   <div><small>Combustível por km</small><b>${F.ckm?money(F.ckm):"—"}</b></div><div><small>Custo total por km</small><b>${ckt?money(ckt):"—"}</b></div>
   <div><small>Preço médio do litro (12m)</small><b>${lt?money(sum(ab)/lt):"—"}</b></div><div><small>Média de rodagem</small><b>${r?f(r*30.44,0)+" km/mês":"—"}</b></div></div>`;
   if(IP)h+=`<div class="tip">Instale o Rodagem como app: abre na hora e funciona sem internet. <button type="button" class="sm pri" data-a="install">Instalar</button></div>`;
   if(!es.length)h+=`<div class="tip">Comece tocando em <b>+ Lançar</b>. Tem backup (ex.: histórico do Niun convertido)? Vá em ⚙️ Ajustes → <b>Importar backup</b>.</div>`;
   h+=`<h2>Manutenção <small>${bad?bad+" pedindo atenção":"em dia"}</small></h2>`;
   h+=due.length?`<ul>${due.map(x=>plCard(x,0)).join("")}</ul><div class="bar end"><button type="button" class="sm" data-a="go" data-id="plan">Ver plano completo</button></div>`:`<p class="empty">Configure o plano em <b>Manutenção</b> informando quando cada item foi feito.</p>`;
-  const ms=months(12),bm={};es.forEach(e=>{const k=e.d.slice(0,7);bm[k]=(bm[k]||0)+(e.v||0)});
+  const ms=months(12),bm={};FX.forEach(e=>{const k=e.d.slice(0,7);bm[k]=(bm[k]||0)+e.v});
   h+=`<h2>Gastos por mês</h2><div class="card">${bars(ms.map(k=>[MES[+k.slice(5)-1].slice(0,1).toUpperCase(),bm[k]||0,mlabel(k)]),money)}<p class="cap" id="cap">Toque numa barra para ver o valor.</p></div>`;
   const rec=es.slice().sort((a,b)=>b.d.localeCompare(a.d)||(b.km||0)-(a.km||0)).slice(0,5);
   if(rec.length)h+=`<h2>Últimos lançamentos</h2><ul>${rec.map(e=>liE(e,F)).join("")}</ul>`;
   return h}
 
+// "gastos R$ x · ganhos +R$ y" (valor cheio de cada lançamento)
+function gg(L,short){const a=sum(L.filter(e=>!isG(e))),b=sum(L.filter(isG));return(short?money(a):"gastos "+money(a))+(b?` · ${short?"":"ganhos "}<span class="gain">+${money(b)}</span>`:"")}
 function vHist(){
   const F=fuel(),all=ents(),ys=[...new Set(all.map(e=>e.d.slice(0,4)))].sort().reverse(),ts=[...new Set(all.map(e=>e.t))];
   let L=all.filter(e=>(HF==="all"||e.t===HF)&&(!HY||e.d.startsWith(HY))).sort((a,b)=>b.d.localeCompare(a.d)||(b.km||0)-(a.km||0));
   let h=`<div class="chips"><button type="button" data-a="hf" data-id="all" class="${HF==="all"?"on":""}">Todos</button>${Object.keys(TY).filter(k=>ts.indexOf(k)>-1).map(k=>`<button type="button" data-a="hf" data-id="${k}" class="${HF===k?"on":""}">${TY[k][1]} ${TY[k][0]}</button>`).join("")}</div>
   <div class="chips"><button type="button" data-a="hy" data-id="" class="${HY?"":"on"}">Sempre</button>${ys.map(y=>`<button type="button" data-a="hy" data-id="${y}" class="${HY===y?"on":""}">${y}</button>`).join("")}</div>
-  <p class="mut">${L.length} lançamento(s) · total ${money(sum(L))}</p>`;
+  <p class="mut">${L.length} lançamento(s) · ${gg(L)}</p>`;
   if(!L.length)return h+`<p class="empty">Nada por aqui.</p>`;
   let cur="",grp=[];const out=[];
-  const flush=()=>{if(grp.length)out.push(`<div class="mh"><span>${mlabel(cur)}</span><span>${money(sum(grp))}</span></div><ul>${grp.map(e=>liE(e,F)).join("")}</ul>`)};
+  const flush=()=>{if(grp.length)out.push(`<div class="mh"><span>${mlabel(cur)}</span><span>${gg(grp,1)}</span></div><ul>${grp.map(e=>liE(e,F)).join("")}</ul>`)};
   L.forEach(e=>{const k=e.d.slice(0,7);if(k!==cur){flush();cur=k;grp=[]}grp.push(e)});flush();
   return h+out.join("")}
 
@@ -286,21 +364,53 @@ function vPlan(){
   return h}
 
 function vRep(){
-  const all=ents(),F=fuel(),t=today(),ys=[...new Set(all.map(e=>e.d.slice(0,4)))].sort().reverse();
-  const L=RP==="12m"?all.filter(e=>e.d>addD(t,-365)):all.filter(e=>e.d.startsWith(RP)),tot=sum(L);
-  const by={};L.forEach(e=>{by[e.t]=(by[e.t]||0)+(e.v||0)});const ks=Object.keys(by).filter(k=>by[k]>0).sort((a,b)=>by[b]-by[a]),mx=Math.max(...ks.map(k=>by[k]),1);
-  const ms=RP==="12m"?months(12):MES.map((m,i)=>RP+"-"+String(i+1).padStart(2,"0")),bm={};L.forEach(e=>{const k=e.d.slice(0,7);bm[k]=(bm[k]||0)+(e.v||0)});
-  let h=`<div class="chips"><button type="button" data-a="rp" data-id="12m" class="${RP==="12m"?"on":""}">Últimos 12 meses</button>${ys.map(y=>`<button type="button" data-a="rp" data-id="${y}" class="${RP===y?"on":""}">${y}</button>`).join("")}</div>
-  <div class="hero"><div><b>${money(tot)}</b><span>gasto total no período · ${L.length} lançamentos</span></div></div>
-  <h2>Por categoria</h2><div class="card hb">${ks.length?ks.map(k=>`<span>${TY[k][1]} ${TY[k][0]}</span><div><div class="b" style="width:${(by[k]/mx*100).toFixed(1)}%"></div></div><span class="v">${money(by[k])} <span class="mut">${f(by[k]/tot*100,0)}%</span></span>`).join(""):`<span class="empty">Sem gastos.</span>`}</div>
-  <h2>Por mês</h2><div class="card">${bars(ms.map(k=>[MES[+k.slice(5)-1].slice(0,1).toUpperCase(),bm[k]||0,mlabel(k)]),money)}<p class="cap" id="cap">Toque numa barra para ver o valor.</p></div>
+  const all=ents(),F=fuel(),t=today(),FL=flow(all),ys=[...new Set(FL.map(x=>x.d.slice(0,4)))].sort().reverse(),hasG=FL.some(isG);
+  const L=RP==="12m"?FL.filter(x=>x.d>addD(t,-365)&&x.d<=t):FL.filter(x=>x.d.startsWith(RP)),LX=L.filter(x=>!isG(x)),LG=L.filter(isG);
+  const G=hasG&&RG,tot=sum(LX),gn=sum(LG),nE=new Set(LX.map(x=>x.e)).size;
+  const by={};LX.forEach(e=>{by[e.t]=(by[e.t]||0)+e.v});const ks=Object.keys(by).filter(k=>by[k]>0).sort((a,b)=>by[b]-by[a]),mx=Math.max(...ks.map(k=>by[k]),1);
+  const ms=RP==="12m"?months(12):MES.map((m,i)=>RP+"-"+String(i+1).padStart(2,"0")),bm={};(G?L:LX).forEach(e=>{const k=e.d.slice(0,7);bm[k]=(bm[k]||0)+(isG(e)?-e.v:e.v)});
+  let h=`<div class="bar"><button type="button" class="pri sm" data-a="go" data-id="fin">💰 Resumo financeiro</button></div>
+  <div class="chips"><button type="button" data-a="rp" data-id="12m" class="${RP==="12m"?"on":""}">Últimos 12 meses</button>${ys.map(y=>`<button type="button" data-a="rp" data-id="${y}" class="${RP===y?"on":""}">${y}</button>`).join("")}</div>
+  ${hasG?`<div class="chips"><button type="button" data-a="rg" data-id="0" class="${G?"":"on"}">Sem ganhos</button><button type="button" data-a="rg" data-id="1" class="${G?"on":""}">Considerando ganhos</button></div>`:""}
+  <div class="hero"><div>${G?`<b>${money(tot-gn)}</b><span>custo líquido no período · gastos ${money(tot)} − ganhos ${money(gn)}</span>`:`<b>${money(tot)}</b><span>gasto total no período · ${nE} lançamento${nE===1?"":"s"}</span>`}</div></div>
+  <h2>Por categoria</h2><div class="card hb">${ks.length?ks.map(k=>`<span>${TY[k][1]} ${TY[k][0]}</span><div><div class="b" style="width:${(by[k]/mx*100).toFixed(1)}%"></div></div><span class="v">${money(by[k])} <span class="mut">${f(by[k]/tot*100,0)}%</span></span>`).join(""):`<span class="empty">Sem gastos.</span>`}${G&&gn?`<span>${TY.gan[1]} Ganhos extras</span><div></div><span class="v gain">−${money(gn)}</span>`:""}</div>
+  <h2>Por mês <small>${G?"gastos − ganhos":""}</small></h2><div class="card">${bars(ms.map(k=>[MES[+k.slice(5)-1].slice(0,1).toUpperCase(),bm[k]||0,mlabel(k)]),money)}<p class="cap" id="cap">Toque numa barra para ver o valor.</p></div>
   <h2>Consumo (km/L) <small>${F.avg?"média "+f(F.avg,2):""}</small></h2><div class="card">${line(F.ser,v=>f(v,2)+" km/L","Consumo ao longo do tempo")}</div>`;
   const pp=all.filter(e=>e.t==="ab"&&e.l>0).sort((a,b)=>a.d.localeCompare(b.d)).map(e=>[e.d,e.v/e.l]);
   h+=`<h2>Preço do litro</h2><div class="card">${line(pp,money,"Preço do litro ao longo do tempo")}<p class="cap" id="cap2"></p></div>`;
   const bys=Object.keys(F.by);
-  if(bys.length)h+=`<h2>Por combustível</h2><div class="grid">${bys.map(k=>{const b=F.by[k];return`<div><small>${k==="e"?"Etanol":k==="g"?"Gasolina":COMB[k]}</small><b>${f(b.k/b.l,2)} km/L</b><br><small>${money(b.c/b.k)}/km · ${f(b.k,0)} km medidos</small></div>`}).join("")}</div>`;
+  if(bys.length)h+=`<h2>Por combustível</h2><div class="grid">${bys.map(k=>{const b=F.by[k];return`<div><small>${k==="e"?"Etanol":k==="g"?"Gasolina":cName(k)}</small><b>${f(b.k/b.l,2)} km/L</b><br><small>${money(b.c/b.k)}/km · ${f(b.k,0)} km medidos</small></div>`}).join("")}</div>`;
   h+=`<h2>Etanol ou gasolina?</h2><div class="card"><div class="row"><label>Gasolina R$/L<input id="cg" inputmode="decimal" placeholder="0,00"></label><label>Etanol R$/L<input id="ce" inputmode="decimal" placeholder="0,00"></label></div><p class="hint" id="cr" style="margin:0">${F.by.e&&F.by.g?"Usando o seu consumo real medido.":"Usando a regra dos 70% até você ter consumo medido com os dois."}</p></div>`;
   return h}
+
+function vFin(){
+  const c=car(),t=today(),FL=flow(ents()),past=FL.filter(x=>x.d<=t),fut=FL.filter(x=>x.d>t),pr=+c.preco||0;
+  const PX=past.filter(x=>!isG(x)),PG=past.filter(isG),gN=sum(PX),rN=sum(PG),fX=fut.filter(x=>!isG(x)),fG=fut.filter(isG);
+  let h=`<div class="bar"><button type="button" class="sm" data-a="go" data-id="rep">← Relatórios</button></div><h2>Resumo financeiro <small>${esc(c.nome)}</small></h2>`;
+  const fm={};fut.forEach(x=>{const k=x.d.slice(0,7),a=fm[k]||(fm[k]=[0,0]);a[isG(x)?1:0]+=x.v});
+  const fv=(a,b)=>(a?money(a):"")+(b?` <span class="gain">+${money(b)}</span>`:"");
+  const futH=fut.length?`<h2>Parcelas a vencer <small>${fut.length} parcela(s)</small></h2><div class="card tb c2">${Object.keys(fm).sort().map(k=>`<span>${mlabel(k)}</span><span class="v">${fv(fm[k][0],fm[k][1])}</span>`).join("")}<span class="t">Total</span><span class="v t">${fv(sum(fX),sum(fG))}</span></div><p class="hint">Parcelas futuras não entram no custo: o resumo só olha o que já foi pago.</p>`:"";
+  if(!c.ini)return h+`<div class="hero sm"><div><b>${money(pr+gN)}</b><span>pago até hoje${pr?" (carro + gastos)":""}</span></div></div><div class="tip">Para trazer os valores à data da compra (90% do CDI), informe a <b>data da compra</b> e o <b>valor pago no carro</b> no cadastro do veículo. <button type="button" class="sm pri" data-a="cedit" data-id="${c.id}">Editar veículo</button></div>`+futH;
+  const X=cdiDec(),ok=!!X,I0=ok?cdiI(X,c.ini):1,M=v=>ok?money(v):"—";
+  past.forEach(x=>{x.p=ok?x.v*I0/cdiI(X,x.d):0});
+  const gP=PX.reduce((a,x)=>a+x.p,0),rP=PG.reduce((a,x)=>a+x.p,0),ft=ok?cdiI(X,t)/I0:0;
+  const pg=PX.filter(x=>x.e.np>1),gain=ok?pg.reduce((a,x)=>a+x.v*I0/cdiI(X,x.e.d)-x.p,0):0;
+  h+=`<div class="hero sm"><div><b>${M(pr+gP)}</b><span>custo do carro a valor de ${fdate(c.ini)}</span></div><div class="r"><b>${money(pr+gN)}</b><span>soma simples</span></div></div>`;
+  if(!pr)h+=`<div class="tip">Falta o <b>valor pago no carro</b>; por enquanto só os gastos entram. <button type="button" class="sm pri" data-a="cedit" data-id="${c.id}">Editar veículo</button></div>`;
+  h+=`<div class="grid"><div><small>Valor pago no carro</small><b>${pr?money(pr):"—"}</b><small>em ${fdate(c.ini)}</small></div>
+  <div><small>Gastos pagos até hoje</small><b>${money(gN)}</b><small>na compra: ${M(gP)}</small></div>
+  ${PG.length?`<div><small>Ganhos extras</small><b class="gain">+${money(rN)}</b><small>na compra: ${M(rP)}</small></div><div><small>Custo líquido de ganhos</small><b>${M(pr+gP-rP)}</b><small>a valor de ${fdate(c.ini)}</small></div>`:""}
+  <div><small>90% do CDI desde a compra</small><b>${ok?"+"+f((ft-1)*100,2)+"%":"—"}</b></div>
+  <div><small>Custo em dinheiro de hoje</small><b>${M((pr+gP)*ft)}</b>${PG.length?`<small>líquido de ganhos: ${M((pr+gP-rP)*ft)}</small>`:""}</div>
+  ${pg.length?`<div><small>Ganho por parcelar</small><b>${M(gain)}</b><small>rendimento enquanto as parcelas não venciam</small></div>`:""}</div>`;
+  const add=(o,k,x)=>{const a=o[k]||(o[k]=[0,0]);a[0]+=x.v;a[1]+=x.p},cat={},yr={};PX.forEach(x=>{add(cat,x.t,x);add(yr,x.d.slice(0,4),x)});
+  const tr=(lab,a,cl)=>`<span${cl?` class="${cl}"`:""}>${lab}</span><span class="v ${cl||""}">${money(a[0])}</span><span class="v ${cl||""}">${M(a[1])}</span>`,hd=`<span></span><span class="h v">Pago</span><span class="h v">Na compra</span>`;
+  h+=`<h2>Por categoria</h2><div class="card tb">${hd}${pr?tr("🚗 Carro",[pr,pr]):""}${Object.keys(cat).sort((a,b)=>cat[b][0]-cat[a][0]).map(k=>tr(TY[k][1]+" "+TY[k][0],cat[k])).join("")}${tr("Total",[pr+gN,pr+gP],"t")}
+  ${PG.length?tr(TY.gan[1]+" Ganhos extras",[-rN,-rP],"gain")+tr("Líquido de ganhos",[pr+gN-rN,pr+gP-rP],"t"):""}</div>`;
+  const ys=Object.keys(yr).sort();if(ys.length)h+=`<h2>Gastos por ano</h2><div class="card tb">${hd}${ys.map(y=>tr(y,yr[y])).join("")}</div>`;
+  h+=`<p class="hint" style="margin-top:12px">“Na compra” = quanto você precisaria ter separado no dia da compra, aplicado a 90% do CDI, para pagar cada gasto (ou parcela) na data em que foi pago. Ganhos seguem a mesma conta.</p>
+  <div class="card"><p class="hint" id="cdist" style="margin:0 0 8px">${esc(cdiTxt())}</p><button type="button" class="sm" data-a="cdi">Atualizar CDI agora</button></div>`;
+  return h+futH}
 
 function vSet(){
   const c=car();
@@ -319,7 +429,7 @@ function vSet(){
   <h2>Zona de perigo</h2><button type="button" class="sm dang" data-a="wipe">Apagar todos os dados</button>
   <p class="mut" style="margin-top:24px">Rodagem · sem anúncios, sem rastreio, sem servidor.</p>`}
 
-const VIEWS={home:vHome,hist:vHist,plan:vPlan,rep:vRep,set:vSet};
+const VIEWS={home:vHome,hist:vHist,plan:vPlan,rep:vRep,fin:vFin,set:vSet};
 function view(){const v=location.hash.slice(1);return VIEWS[v]?v:"home"}
 function render(){
   const v=view(),c=car();
@@ -327,7 +437,8 @@ function render(){
   $("#hkm").textContent=f(curKm(),0)+" km";
   V.innerHTML=VIEWS[v]();
   const n=dueList().filter(x=>x.s.late).length;
-  D.querySelectorAll("nav [data-id]").forEach(b=>{b.classList.toggle("on",b.dataset.id===v);if(b.dataset.id==="plan")b.innerHTML=`<i>🔧</i>Manutenção${n?`<span class="dot">${n}</span>`:""}`});
+  D.querySelectorAll("nav [data-id]").forEach(b=>{b.classList.toggle("on",b.dataset.id===(v==="fin"?"rep":v));if(b.dataset.id==="plan")b.innerHTML=`<i>🔧</i>Manutenção${n?`<span class="dot">${n}</span>`:""}`});
+  if(v==="fin")cdiSync(); // só aqui o app usa a rede para o CDI
 }
 
 /* ---------- formulários ---------- */
@@ -342,16 +453,21 @@ function openForm(t,e,pre){
   let h=`<h3>${TY[t][1]} ${e.id?"Editar":"Novo"}: ${TY[t][0]}</h3>`;
   if(ab)h+=`<div class="bar"><label class="btn sm">📷 Fotografar<input type="file" accept="image/*" capture="environment" data-ph hidden></label><label class="btn sm">🖼️ Da galeria<input type="file" accept="image/*" data-ph hidden></label></div><p class="hint" id="phs">Foto da bomba ou da nota fiscal preenche os campos. ${S.cfg.key?"Leitura com IA (Claude).":"Leitura offline (OCR); para a bomba, a IA é mais precisa (Ajustes)."}</p>`;
   const kmF=inp("km","Km no painel"+(ab?"":" (opcional)"),e.km?f(e.km,0):"","text","numeric",ck?"Último: "+f(ck,0):"");
+  const npF=t==="nota"?"":inp("np","Parcelas",e.np>1?e.np:"","text","numeric","1 (à vista)"),piF=t==="nota"?"":`<p class="hint" id="f_pi"></p>`;
+  const cO=Object.assign({},COMB);if(COMB0[e.comb])cO[e.comb]=COMB0[e.comb]; // lançamento antigo com Diesel/GNV
   if(ab)h+=row(kmF,inp("d","Data",e.d||today(),"date"))+row(inp("l","Litros",e.l?f(e.l,3):"","text","decimal","0,000"),inp("p","Preço por litro",e.l?f(e.v/e.l,3):"","text","decimal","0,000"))
-    +row(inp("v","Valor pago (R$)",e.v?f(e.v,2):"","text","decimal","0,00"),`<label>Combustível<select id="f_comb">${Object.keys(COMB).map(k=>`<option value="${k}" ${(e.comb||lastC)===k?"selected":""}>${COMB[k]}</option>`).join("")}</select></label>`)
-    +`<label class="chk"><input id="f_cheio" type="checkbox" ${e.cheio===false?"":"checked"}> Completou o tanque</label><p class="hint">O km/L é calculado entre dois abastecimentos de tanque cheio.</p>`;
-  else h+=row(inp("d","Data",e.d||today(),"date"),inp("v",t==="nota"?"Valor (opcional)":"Valor (R$)",e.v?f(e.v,2):"","text","decimal","0,00"))+kmF;
+    +row(inp("v","Valor pago (R$)",e.v?f(e.v,2):"","text","decimal","0,00"),`<label>Combustível<select id="f_comb">${Object.keys(cO).map(k=>`<option value="${k}" ${(e.comb||lastC)===k?"selected":""}>${cO[k]}</option>`).join("")}</select></label>`)
+    +npF+piF+`<label class="chk"><input id="f_cheio" type="checkbox" ${e.cheio===false?"":"checked"}> Completou o tanque</label><p class="hint">O km/L é calculado entre dois abastecimentos de tanque cheio.</p>`;
+  else h+=row(inp("d","Data",e.d||today(),"date"),inp("v",t==="nota"?"Valor (opcional)":isG({t})?"Valor recebido (R$)":"Valor total (R$)",e.v?f(e.v,2):"","text","decimal","0,00"))+row(kmF,npF)+piF;
   if(t==="man"){const sel=e.it||pre||[];h+=`<p class="hint" style="margin-bottom:6px">O que foi feito? (reinicia os lembretes)</p><div class="its">${c.p.map(p=>`<label class="chk"><input type="checkbox" name="it" value="${p.k}" ${sel.indexOf(p.k)>-1?"checked":""}>${esc(p.n)}</label>`).join("")}</div>`}
   const lk=c.p.find(p=>p.t===t);if(lk)h+=`<p class="hint">Este lançamento atualiza o lembrete “${esc(lk.n)}”.</p>`;
-  h+=`<label>${t==="nota"?"Anotação":ab?"Posto / observações":t==="multa"?"Infração, local, pontos":"Descrição / local"}<textarea id="f_n" rows="2">${esc(e.n)}</textarea></label>
+  h+=`<label>${t==="nota"?"Anotação":ab?"Posto / observações":t==="multa"?"Infração, local, pontos":isG({t})?"Serviço / cliente":"Descrição / local"}<textarea id="f_n" rows="2">${esc(e.n)}</textarea></label>
   <p id="fmsg" class="hint"></p><div class="bar end">${e.id?`<button type="button" class="dang" data-a="del">Apagar</button><span class="sp"></span>`:""}<button type="button" data-a="close">Cancelar</button><button class="pri" data-a="save" type="button">Salvar</button></div>`;
-  open(h);
+  open(h);piH();
 }
+// "10x de R$ 300,00 · 05/12/2026 a 05/09/2027"
+function piH(){const x=$("#f_pi");if(!x)return;const n=Math.round(num($("#f_np").value)),v=num($("#f_v").value),d=$("#f_d").value||today();
+  if(n>1&&n<=120&&v>0){const p=parts({d,v,np:n});x.textContent=n+"x de "+money(p[0][1])+(p[n-1][1]!==p[0][1]?" (última "+money(p[n-1][1])+")":"")+" · "+fdate(p[0][0])+" a "+fdate(p[n-1][0])}else x.textContent=""}
 function tri(k){
   if(!$("#f_l"))return;TRI=[k].concat(TRI.filter(x=>x!==k)).slice(0,2);
   const tg=["l","v","p"].find(x=>TRI.indexOf(x)<0),g=x=>num($("#f_"+x).value),l=g("l"),v=g("v"),p=g("p");
@@ -362,6 +478,7 @@ function saveForm(){
   const t=ED.t,g=id=>$("#f_"+id),d=g("d").value||today(),km=num(g("km").value),v=num(g("v").value),n=g("n").value.trim();
   const o={id:ED.id||uid(),c:S.car,t,d,v:v>0?v:0};if(n)o.n=n;if(km>0)o.km=km;
   if(t!=="nota"&&!(v>0))return fmsg("Informe o valor.");
+  if(t!=="nota"){const np=g("np").value.trim()?num(g("np").value):1;if(!(np>=1&&np<=120&&np===Math.round(np)))return fmsg("Parcelas: um número inteiro de 1 a 120.");if(np>1)o.np=np}
   if(t==="ab"){const l=num(g("l").value);if(!(l>0))return fmsg("Informe os litros (ou valor e preço por litro).");if(!(km>0))return fmsg("Informe o km do painel para calcular o consumo.");
     o.l=l;o.cheio=g("cheio").checked;o.comb=g("comb").value;
     if(ents().some(e=>e.id!==o.id&&e.t==="ab"&&e.km===km))return fmsg("Já existe um abastecimento com esse km.")}
@@ -379,7 +496,8 @@ function planForm(k){const c=car(),p=c.p.find(x=>x.k===k)||{k:"",n:"",km:"",m:12
   <div class="bar end">${k?`<button type="button" class="dang" data-a="pdel">Excluir</button><span class="sp"></span>`:""}<button type="button" data-a="close">Cancelar</button><button type="button" class="pri" data-a="psave">Salvar</button></div>`)}
 function carForm(id){const c=S.cars.find(x=>x.id===id)||{};ED={car:id||null};
   open(`<h3>${id?"Editar veículo":"Novo veículo"}</h3>${inp("nome","Nome / modelo",c.nome||"")}${row(inp("placa","Placa",c.placa||""),inp("tanque","Tanque (L)",c.tanque||"","text","decimal"))}
-  ${row(inp("ini","Data da compra (opcional)",c.ini||"","date"),inp("kmi","Km na compra",c.kmi?f(c.kmi,0):"","text","numeric"))}<p id="fmsg" class="hint"></p>
+  ${row(inp("ini","Data da compra (opcional)",c.ini||"","date"),inp("kmi","Km na compra",c.kmi?f(c.kmi,0):"","text","numeric"))}
+  ${inp("preco","Valor pago no carro (R$, opcional)",c.preco?f(c.preco,2):"","text","decimal","0,00")}<p class="hint">Usado no Resumo financeiro. Se financiou, informe só a entrada e lance as prestações como 🏦 Financiamento (pode usar parcelas).</p><p id="fmsg" class="hint"></p>
   <div class="bar end">${id&&S.cars.length>1?`<button type="button" class="dang" data-a="cdel">Excluir</button><span class="sp"></span>`:""}${id&&id!==S.car?`<button type="button" data-a="cuse">Usar este</button>`:""}<button type="button" data-a="close">Cancelar</button><button type="button" class="pri" data-a="csave">Salvar</button></div>`)}
 
 /* ---------- foto → campos ---------- */
@@ -393,19 +511,19 @@ function parseTxt(t){
   if(!r.v){const m=T.match(/(?:VALOR\s*A\s*PAGAR|VALOR\s*PAGO|TOTAL)[^\d]{0,20}(\d+[.,]\d{2})/);if(m)r.v=nO(m[1])}
   if(!r.l){const m=T.match(/(\d+[.,]\d{2,3})\s*(?:L\b|LT|LITROS)/);if(m)r.l=nO(m[1])}
   const dm=T.match(/(\d{2})\/(\d{2})\/(\d{4}|\d{2})\b/);if(dm&&+dm[2]>=1&&+dm[2]<=12)r.d=(dm[3].length===2?"20"+dm[3]:dm[3])+"-"+dm[2]+"-"+dm[1];
-  r.comb=/ETANOL|ALCOOL|ÁLCOOL/.test(T)?"e":/DIESEL/.test(T)?"d":/\bGNV\b/.test(T)?"gnv":/ADITIVADA|PODIUM|V-POWER|PREMIUM/.test(T)?"ga":/GASOLINA/.test(T)?"g":"";
+  r.comb=/ETANOL|ALCOOL|ÁLCOOL/.test(T)?(/ADITIVAD/.test(T)?"ea":"e"):/ADITIVADA|PODIUM|V-POWER|PREMIUM/.test(T)?"ga":/GASOLINA/.test(T)?"g":"";
   return r}
 async function ocr(cv){
   if(!window.Tesseract)await new Promise((ok,no)=>{const s=D.createElement("script");s.src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";s.onload=ok;s.onerror=()=>no(Error("sem internet para baixar o leitor offline"));D.head.appendChild(s)});
   const x=cv.getContext("2d"),im=x.getImageData(0,0,cv.width,cv.height),a=im.data;
   for(let i=0;i<a.length;i+=4){const g=a[i]*.3+a[i+1]*.59+a[i+2]*.11,v=g>140?255:g<90?0:(g-90)*5.1;a[i]=a[i+1]=a[i+2]=v}x.putImageData(im,0,0);
   TW=TW||await Tesseract.createWorker("por");const r=await TW.recognize(cv);return parseTxt(r.data.text)}
-const SCH={type:"object",additionalProperties:false,required:["litros","valor_total","preco_litro","data","combustivel","posto","km"],properties:{litros:{type:"number"},valor_total:{type:"number"},preco_litro:{type:"number"},data:{type:"string"},combustivel:{type:"string",enum:["g","ga","e","d","gnv",""]},posto:{type:"string"},km:{type:"number"}}};
+const SCH={type:"object",additionalProperties:false,required:["litros","valor_total","preco_litro","data","combustivel","posto","km"],properties:{litros:{type:"number"},valor_total:{type:"number"},preco_litro:{type:"number"},data:{type:"string"},combustivel:{type:"string",enum:["e","ea","g","ga",""]},posto:{type:"string"},km:{type:"number"}}};
 async function ai(cv){
   const m=S.cfg.model||"claude-opus-5-5",h={"content-type":"application/json","x-api-key":S.cfg.key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"};
   const body={model:m,max_tokens:4000,output_config:{effort:"low",format:{type:"json_schema",schema:SCH}},messages:[{role:"user",content:[
     {type:"image",source:{type:"base64",media_type:"image/jpeg",data:cv.toDataURL("image/jpeg",.85).split(",")[1]}},
-    {type:"text",text:"Foto do visor de uma bomba de combustível ou de uma nota/cupom fiscal de posto no Brasil. Extraia: litros abastecidos, valor total pago em reais, preço por litro, data (AAAA-MM-DD), combustível (g=gasolina comum, ga=gasolina aditivada/premium, e=etanol, d=diesel, gnv=GNV), nome do posto e km do odômetro se aparecer. Use 0 ou \"\" para o que não estiver visível. Não invente valores."}]}]};
+    {type:"text",text:"Foto do visor de uma bomba de combustível ou de uma nota/cupom fiscal de posto no Brasil. Extraia: litros abastecidos, valor total pago em reais, preço por litro, data (AAAA-MM-DD), combustível (e=etanol comum, ea=etanol aditivado, g=gasolina comum, ga=gasolina aditivada/premium), nome do posto e km do odômetro se aparecer. Use 0 ou \"\" para o que não estiver visível. Não invente valores."}]}]};
   if(!/haiku/.test(m)){h["anthropic-beta"]="server-side-fallback-2026-07-01";body.fallbacks="default"}
   const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:h,body:JSON.stringify(body)}),j=await r.json().catch(()=>({}));
   if(!r.ok)throw Error((j.error&&j.error.message)||"erro "+r.status);
@@ -440,8 +558,8 @@ function ics(k){const c=car(),p=c.p.find(x=>x.k===k),s=pst(p,curKm(),rate()),d=(
 
 /* ---------- backup ---------- */
 function exJ(){const o=JSON.parse(JSON.stringify(S));delete o.cfg.key;S.cfg.bk=today();save();dl("rodagem-backup-"+today()+".json",JSON.stringify(o),"application/json");render()}
-function exC(){const q=s=>'"'+String(s==null?"":s).replace(/"/g,'""')+'"',L=[["veiculo","data","tipo","valor","km","litros","tanque_cheio","combustivel","itens","descricao"].join(";")];
-  S.e.slice().sort((a,b)=>a.d.localeCompare(b.d)).forEach(e=>{const c=S.cars.find(x=>x.id===e.c)||{};L.push([q(c.nome),e.d,TY[e.t]?TY[e.t][0]:e.t,f(e.v||0,2),e.km?String(e.km).replace(".",","):"",e.l?String(e.l).replace(".",","):"",e.t==="ab"?(e.cheio?"1":"0"):"",e.comb?COMB[e.comb]:"",q((e.it||[]).join(",")),q(e.n)].join(";"))});
+function exC(){const q=s=>'"'+String(s==null?"":s).replace(/"/g,'""')+'"',L=[["veiculo","data","tipo","valor","parcelas","km","litros","tanque_cheio","combustivel","itens","descricao"].join(";")];
+  S.e.slice().sort((a,b)=>a.d.localeCompare(b.d)).forEach(e=>{const c=S.cars.find(x=>x.id===e.c)||{};L.push([q(c.nome),e.d,TY[e.t]?TY[e.t][0]:e.t,f(e.v||0,2),e.np>1?e.np:1,e.km?String(e.km).replace(".",","):"",e.l?String(e.l).replace(".",","):"",e.t==="ab"?(e.cheio?"1":"0"):"",e.comb?cName(e.comb):"",q((e.it||[]).join(",")),q(e.n)].join(";"))});
   dl("rodagem-"+today()+".csv","\ufeff"+L.join("\r\n"),"text/csv")}
 function imp(txt,name){
   if(/\.json$/i.test(name)||/^\s*\{/.test(txt)){let o;try{o=JSON.parse(txt)}catch(e){return toast("Arquivo JSON inválido.",1)}
@@ -463,7 +581,7 @@ const ACT={
   close:()=>DLG.close(),
   save:()=>saveForm(),
   del:()=>{if(!confirm("Apagar este lançamento?"))return;S.e=S.e.filter(x=>x.id!==ED.id);save();DLG.close();toast("Apagado.");render()},
-  hf:id=>{HF=id;render()},hy:id=>{HY=id;render()},rp:id=>{RP=id;render()},
+  hf:id=>{HF=id;render()},hy:id=>{HY=id;render()},rp:id=>{RP=id;render()},rg:id=>{RG=+id;render()},cdi:()=>cdiSync(1),
   cap:(id,b)=>{const c=b.closest(".card").querySelector(".cap");if(c)c.textContent=id},
   km:()=>{const x=num(prompt("Km atual no painel:",f(curKm(),0)));if(!(x>0))return;const c=car();c.km=x;c.kmd=today();save();render();toast("Km atualizado.")},
   done:k=>{const p=car().p.find(x=>x.k===k);openForm(p.t||"man",null,[k])},
@@ -475,7 +593,7 @@ const ACT={
   ics:k=>ics(k),notif:()=>notifOn(),
   cedit:id=>carForm(id),cnew:()=>carForm(""),
   csave:()=>{const n=g("nome").value.trim();if(!n)return fmsg("Informe o nome.");let c=S.cars.find(x=>x.id===ED.car);if(!c){c=newCar(n);S.cars.push(c);S.car=c.id}
-    Object.assign(c,{nome:n,placa:g("placa").value.trim().toUpperCase(),tanque:num(g("tanque").value)||0,ini:g("ini").value,kmi:num(g("kmi").value)||0});save();DLG.close();render()},
+    Object.assign(c,{nome:n,placa:g("placa").value.trim().toUpperCase(),tanque:num(g("tanque").value)||0,ini:g("ini").value,kmi:num(g("kmi").value)||0,preco:num(g("preco").value)||0});save();DLG.close();render()},
   cuse:()=>{S.car=ED.car;save();DLG.close();render()},
   cdel:()=>{const c=S.cars.find(x=>x.id===ED.car),n=S.e.filter(e=>e.c===c.id).length;if(!confirm(`Excluir “${c.nome}” e seus ${n} lançamentos?`))return;
     S.cars=S.cars.filter(x=>x!==c);S.e=S.e.filter(e=>e.c!==c.id);norm();save();DLG.close();render()},
@@ -483,10 +601,10 @@ const ACT={
   theme:id=>{S.cfg.theme=id;theme();save();render()},
   exj:()=>exJ(),exc:()=>exC(),imp:()=>$("#fin").click(),
   install:async()=>{if(!IP)return;IP.prompt();await IP.userChoice;IP=null;render()},
-  wipe:()=>{if(!confirm("Apagar TODOS os dados deste aparelho? Faça um backup antes."))return;if(!confirm("Tem certeza? Não dá para desfazer."))return;localStorage.removeItem(K);load();render();toast("Dados apagados.")}
+  wipe:()=>{if(!confirm("Apagar TODOS os dados deste aparelho? Faça um backup antes."))return;if(!confirm("Tem certeza? Não dá para desfazer."))return;localStorage.removeItem(K);localStorage.removeItem(CK);CD=CX=null;load();render();toast("Dados apagados.")}
 };
 D.addEventListener("click",e=>{const b=e.target.closest("[data-a]");if(!b)return;const a=ACT[b.dataset.a];if(a){e.preventDefault();a(b.dataset.id,b,e)}});
-D.addEventListener("input",e=>{const id=e.target.id;if(id==="f_l"||id==="f_v"||id==="f_p")tri(id.slice(2));else if(id==="cg"||id==="ce")calc()});
+D.addEventListener("input",e=>{const id=e.target.id;if(id==="f_l"||id==="f_v"||id==="f_p")tri(id.slice(2));else if(id==="cg"||id==="ce")calc();if(/^f_(np|v|l|p|d)$/.test(id))piH()});
 D.addEventListener("change",e=>{const x=e.target;
   if(x.matches("[data-ph]")&&x.files[0]){photo(x.files[0]);x.value=""}
   else if(x.id==="csel"){S.car=x.value;save();render()}
